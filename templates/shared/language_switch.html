@@ -1,0 +1,8 @@
+<form class="language-switch{% if language_switch_floating %} language-switch-floating{% endif %}" data-language-switch method="post" action="{% url 'set_language' %}" aria-label="Taal kiezen">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label for="language-select{% if language_switch_floating %}-floating{% endif %}" class="sr-only">Taal</label>
+  <select id="language-select{% if language_switch_floating %}-floating{% endif %}" name="language" onchange="this.form.submit()" aria-label="Taal">
+    {% for code, name in available_languages %}<option value="{{ code }}"{% if code == current_language %} selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+</form>
