@@ -1,0 +1,275 @@
+import shutil
+import tempfile
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+
+import pyotp
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import (
+    Document,
+    EmployeeProfile,
+    Organization,
+    Placement,
+    Shift,
+    TimeEntry,
+    TwoFactorDevice,
+    User,
+)
+from .security import encrypt_secret, verify_totp
+from .services import create_payroll_export
+
+
+def at(day, hour):
+    return timezone.make_aware(datetime.combine(day, time(hour)))
+
+
+@override_settings(
+    ENFORCE_2FA=False,
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+)
+class PortalWorkflowTests(TestCase):
+    password = "Test-Human-2026!"
+
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp(prefix="hp-tests-")
+        self.media_override = override_settings(MEDIA_ROOT=self.media_root)
+        self.media_override.enable()
+        self.addCleanup(self.media_override.disable)
+        self.addCleanup(shutil.rmtree, self.media_root, True)
+
+        self.org_a = Organization.objects.create(
+            name="Productie A",
+            customer_code="A001",
+            contact_name="A Contact",
+            contact_email="a@example.nl",
+            status=Organization.Status.ACTIVE,
+        )
+        self.org_b = Organization.objects.create(
+            name="Productie B",
+            customer_code="B001",
+            contact_name="B Contact",
+            contact_email="b@example.nl",
+            status=Organization.Status.ACTIVE,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@example.nl", email="admin@example.nl", password=self.password, role=User.Role.ADMIN
+        )
+        self.employer_a = User.objects.create_user(
+            username="a@example.nl", email="a@example.nl", password=self.password, role=User.Role.EMPLOYER, organization=self.org_a
+        )
+        self.employer_b = User.objects.create_user(
+            username="b@example.nl", email="b@example.nl", password=self.password, role=User.Role.EMPLOYER, organization=self.org_b
+        )
+        self.employee_user = User.objects.create_user(
+            username="worker@example.nl", email="worker@example.nl", password=self.password, role=User.Role.EMPLOYEE
+        )
+        self.employee = EmployeeProfile.objects.create(
+            user=self.employee_user,
+            payroll_employee_number="HP-T001",
+            status=EmployeeProfile.Status.PLACED,
+            compliance_checked=True,
+        )
+        self.placement = Placement.objects.create(
+            employee=self.employee,
+            organization=self.org_a,
+            job_title="Productiemedewerker",
+            work_location="Hoofddorp",
+            start_date=timezone.localdate() - timedelta(days=20),
+            hourly_wage=Decimal("15.00"),
+            billing_multiplier=Decimal("2.30"),
+            status=Placement.Status.ACTIVE,
+        )
+        day = timezone.localdate() - timedelta(days=1)
+        self.shift = Shift.objects.create(
+            placement=self.placement,
+            starts_at=at(day, 8),
+            ends_at=at(day, 16),
+            break_minutes=30,
+            created_by=self.employer_a,
+        )
+
+    def test_billing_rate_uses_multiplier_2_3(self):
+        self.assertEqual(self.placement.billing_rate, Decimal("34.50"))
+
+    def test_employer_cannot_view_other_organization_worker(self):
+        self.client.force_login(self.employer_b)
+        response = self.client.get(reverse("employer_worker_detail", args=[self.placement.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_employer_approval_then_employee_approval(self):
+        self.client.force_login(self.employer_a)
+        response = self.client.post(
+            reverse("employer_approve_shift", args=[self.shift.pk]),
+            {
+                "actual_start": timezone.localtime(self.shift.starts_at).strftime("%Y-%m-%dT%H:%M"),
+                "actual_end": timezone.localtime(self.shift.ends_at).strftime("%Y-%m-%dT%H:%M"),
+                "break_minutes": 30,
+            },
+        )
+        self.assertRedirects(response, reverse("employer_hours"))
+        entry = TimeEntry.objects.get(shift=self.shift)
+        self.assertEqual(entry.employer_approval, TimeEntry.Approval.APPROVED)
+        self.assertEqual(entry.employee_approval, TimeEntry.Approval.PENDING)
+
+        self.client.force_login(self.employee_user)
+        response = self.client.post(reverse("employee_time_action", args=[entry.pk, "approve"]))
+        self.assertRedirects(response, reverse("employee_hours"))
+        entry.refresh_from_db()
+        self.assertTrue(entry.ready_for_export)
+        self.assertEqual(entry.total_hours, Decimal("7.50"))
+
+    def test_employee_cannot_approve_before_employer(self):
+        entry = TimeEntry.objects.create(
+            shift=self.shift,
+            actual_start=self.shift.starts_at,
+            actual_end=self.shift.ends_at,
+            break_minutes=30,
+        )
+        self.client.force_login(self.employee_user)
+        response = self.client.post(reverse("employee_time_action", args=[entry.pk, "approve"]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_payroll_export_contains_only_dual_approved_and_locks(self):
+        entry = TimeEntry.objects.create(
+            shift=self.shift,
+            actual_start=self.shift.starts_at,
+            actual_end=self.shift.ends_at,
+            break_minutes=30,
+            employer_approval=TimeEntry.Approval.APPROVED,
+            employee_approval=TimeEntry.Approval.APPROVED,
+        )
+        export = create_payroll_export(
+            period_start=self.shift.starts_at.date(),
+            period_end=self.shift.starts_at.date(),
+            created_by=self.admin,
+        )
+        entry.refresh_from_db()
+        self.assertEqual(export.item_count, 1)
+        self.assertEqual(export.total_hours, Decimal("7.50"))
+        self.assertIsNotNone(entry.locked_at)
+        self.assertTrue(export.csv_file.name.endswith(".csv"))
+        self.assertTrue(export.xlsx_file.name.endswith(".xlsx"))
+        with export.csv_file.open("rb") as output:
+            text = output.read().decode("utf-8-sig")
+        self.assertIn("HP-T001", text)
+        self.assertIn("2.30", text)
+
+    def test_document_access_is_role_scoped(self):
+        document = Document.objects.create(
+            title="Werkcontract",
+            category=Document.Category.WORK_CONTRACT,
+            visibility=Document.Visibility.BOTH,
+            employee=self.employee,
+            organization=self.org_a,
+            placement=self.placement,
+            file=SimpleUploadedFile("contract.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+            sha256="0" * 64,
+            uploaded_by=self.admin,
+        )
+        self.client.force_login(self.employer_b)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 403)
+        self.client.force_login(self.employer_a)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 200)
+        self.client.force_login(self.employee_user)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 200)
+
+    def test_availability_for_same_date_is_updated(self):
+        day = timezone.localdate() + timedelta(days=5)
+        self.client.force_login(self.employee_user)
+        url = reverse("employee_availability")
+        self.client.post(url, {"date": day, "available": "on", "note": "Dag"})
+        self.client.post(url, {"date": day, "note": "Niet beschikbaar"})
+        item = self.employee.availability.get(date=day)
+        self.assertFalse(item.available)
+        self.assertEqual(item.note, "Niet beschikbaar")
+        self.assertEqual(self.employee.availability.filter(date=day).count(), 1)
+
+    def test_admin_can_block_account_but_not_self(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse("account_toggle_active", args=[self.employer_a.pk]))
+        self.employer_a.refresh_from_db()
+        self.assertFalse(self.employer_a.is_active)
+        response = self.client.post(reverse("account_toggle_active", args=[self.admin.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_password_reset_sends_one_time_link(self):
+        response = self.client.post(reverse("password_reset"), {"email": self.employee_user.email})
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("wachtwoord-herstellen", mail.outbox[0].body)
+
+    def test_authenticated_pages_have_private_cache_and_security_headers(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("admin_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+
+    def test_all_role_overview_pages_render(self):
+        role_pages = [
+            (
+                self.admin,
+                ["admin_dashboard", "organizations", "employees", "invitations", "admin_requests", "admin_planning", "admin_hours", "admin_documents", "payroll_exports", "audit_logs"],
+            ),
+            (
+                self.employer_a,
+                ["employer_dashboard", "employer_requests", "employer_workers", "employer_planning", "employer_hours", "employer_absence", "employer_documents"],
+            ),
+            (
+                self.employee_user,
+                ["employee_dashboard", "employee_schedule", "employee_hours", "employee_availability", "employee_documents"],
+            ),
+        ]
+        for account, pages in role_pages:
+            self.client.force_login(account)
+            for name in pages:
+                with self.subTest(role=account.role, page=name):
+                    self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+    def test_all_requested_languages_can_be_selected(self):
+        expected = {
+            "nl": "Betrouwbare mensen. Een planning die klopt.",
+            "en": "Reliable people. A schedule that works.",
+            "ar": "أشخاص موثوقون. وجدول عمل دقيق.",
+            "uk": "Надійні люди. Графік, який працює.",
+            "so": "Dad lagu kalsoonaan karo. Jadwal sax ah.",
+            "fa": "افراد قابل اعتماد. برنامه‌ای که درست کار می‌کند.",
+        }
+        for language, phrase in expected.items():
+            with self.subTest(language=language):
+                response = self.client.post(reverse("set_language"), {"language": language, "next": "/"})
+                self.assertRedirects(response, "/")
+                self.assertEqual(response.cookies["django_language"].value, language)
+                page = self.client.get(reverse("home"))
+                self.assertContains(page, phrase)
+                direction = "rtl" if language in {"ar", "fa"} else "ltr"
+                self.assertContains(page, f'<html lang="{language}" dir="{direction}">', html=False)
+
+    def test_language_choice_is_saved_on_the_account(self):
+        self.client.force_login(self.employee_user)
+        response = self.client.post(reverse("set_language"), {"language": "so", "next": reverse("employee_dashboard")})
+        self.assertRedirects(response, reverse("employee_dashboard"))
+        self.employee_user.refresh_from_db()
+        self.assertEqual(self.employee_user.preferred_language, "so")
+        page = self.client.get(reverse("employee_dashboard"))
+        self.assertContains(page, "Jadwalkaaga, saacadahaaga iyo dukumentiyadaada")
+        self.assertContains(page, '<html lang="so" dir="ltr">', html=False)
+
+
+class TwoFactorSecurityTests(TestCase):
+    def test_totp_cannot_be_replayed(self):
+        user = User.objects.create_user(username="twofactor@example.nl", password="Test-Human-2026!", role=User.Role.ADMIN)
+        secret = pyotp.random_base32()
+        device = TwoFactorDevice.objects.create(user=user, encrypted_secret=encrypt_secret(secret), confirmed=True)
+        code = pyotp.TOTP(secret).now()
+        self.assertTrue(verify_totp(device, code))
+        self.assertFalse(verify_totp(device, code))

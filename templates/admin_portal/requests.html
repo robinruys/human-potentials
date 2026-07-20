@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Aanvragen & matching{% endblock %}{% block page_title %}Aanvragen & matching{% endblock %}
+{% block page_subtitle %}Koppel een geschikte werknemer en beheer de plaatsing{% endblock %}
+{% block content %}
+<div class="section-toolbar"><h2>Personeelsaanvragen</h2><a class="button button-primary" href="{% url 'placement_create' %}">Losse plaatsing maken</a></div>
+<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Aanvraag</th><th>Opdrachtgever</th><th>Start</th><th>Omvang</th><th>Status</th><th></th></tr></thead><tbody>
+{% for item in staff_requests %}<tr><td><strong>{{ item.job_title }}</strong><small>{{ item.location }} · {{ item.sector }}</small></td><td>{{ item.organization.name }}</td><td>{{ item.start_date|date:'d-m-Y' }}</td><td>{{ item.people_count }} pers. · {{ item.hours_per_week }} uur</td><td><span class="status">{{ item.get_status_display }}</span></td><td><a class="button button-small" href="{% url 'placement_create_for_request' item.pk %}">Werknemer koppelen</a></td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Nog geen aanvragen.</td></tr>{% endfor %}
+</tbody></table></section>
+<div class="section-toolbar" style="margin-top:2rem"><h2>Plaatsingen</h2></div>
+<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Werknemer</th><th>Opdrachtgever</th><th>Functie</th><th>Start</th><th>Tarief</th><th>Contract</th><th></th></tr></thead><tbody>
+{% for placement in placements %}<tr><td>{{ placement.employee.user.display_name }}</td><td>{{ placement.organization.name }}</td><td>{{ placement.job_title }}</td><td>{{ placement.start_date|date:'d-m-Y' }}</td><td>€ {{ placement.hourly_wage }} × {{ placement.billing_multiplier }} = € {{ placement.billing_rate }}</td><td><span class="status">{{ placement.get_contract_status_display }}</span></td><td><a class="button button-small" href="{% url 'placement_edit' placement.pk %}">Wijzigen</a></td></tr>
+{% empty %}<tr><td colspan="7" class="empty">Nog geen plaatsingen.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Accounts{% endblock %}
+{% block page_title %}Accounts & toegang{% endblock %}
+{% block page_subtitle %}Iedere gebruiker heeft één rol, een eigen wachtwoord en verplichte 2FA{% endblock %}
+{% block content %}
+<div class="split-layout">
+  <section class="panel form-panel">
+    <h2>Nieuw account uitnodigen</h2>
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-grid">{% include 'shared/form_fields.html' %}</div>
+      <div class="form-actions"><button class="button button-primary" type="submit">Uitnodiging maken</button></div>
+    </form>
+    {% if invitation_link %}
+      <div class="callout">
+        <strong>Eenmalige uitnodigingslink</strong>
+        <p>Deel deze link via een afzonderlijk, betrouwbaar kanaal. Hij verloopt automatisch.</p>
+        <div class="copy-box"><input id="invite-link" class="form-control" readonly value="{{ invitation_link }}"><button class="button" type="button" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').value)">Kopieer</button></div>
+      </div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-header"><div><h2>Bestaande accounts</h2><p>Blokkeer toegang of reset 2FA bij verlies van een telefoon</p></div></div>
+    <div class="compact-list">
+      {% for account in accounts %}
+        <div class="list-row">
+          <div><strong>{{ account.display_name }}</strong><p>{{ account.email }} · {{ account.get_role_display }}{% if account.organization %} · {{ account.organization.name }}{% endif %}</p></div>
+          <div class="action-row">
+            {% if account.is_active %}<span class="status green">Actief</span>{% else %}<span class="status orange">Geblokkeerd</span>{% endif %}
+            <form method="post" action="{% url 'account_reset_2fa' account.pk %}">{% csrf_token %}<button class="button button-small" type="submit">Reset 2FA</button></form>
+            {% if account != user %}<form method="post" action="{% url 'account_toggle_active' account.pk %}">{% csrf_token %}<button class="button button-small{% if account.is_active %} button-danger{% endif %}" type="submit">{% if account.is_active %}Blokkeer{% else %}Activeer{% endif %}</button></form>{% endif %}
+          </div>
+        </div>
+      {% empty %}<div class="empty">Nog geen accounts.</div>{% endfor %}
+    </div>
+  </section>
+</div>
+<section class="panel" style="margin-top:1rem">
+  <div class="panel-header"><div><h2>Recente uitnodigingen</h2><p>De geheime link wordt na aanmaken niet opnieuw getoond</p></div></div>
+  <div class="compact-list">
+    {% for invite in invitations %}
+      <div class="list-row"><div><strong>{{ invite.first_name }} {{ invite.last_name }}</strong><p>{{ invite.email }} · {{ invite.get_role_display }}{% if invite.organization %} · {{ invite.organization.name }}{% endif %}</p></div>{% if invite.accepted_at %}<span class="status green">Geactiveerd</span>{% elif invite.is_valid %}<span class="status">Open</span>{% else %}<span class="status orange">Verlopen</span>{% endif %}</div>
+    {% empty %}<div class="empty">Nog geen uitnodigingen.</div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Uren{% endblock %}{% block page_title %}Uren & correcties{% endblock %}
+{% block page_subtitle %}Correcties resetten beide goedkeuringen en worden gelogd{% endblock %}
+{% block content %}
+<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Werknemer</th><th>Opdrachtgever</th><th>Datum</th><th>Uren</th><th>Werkgever</th><th>Werknemer</th><th>Export</th><th></th></tr></thead><tbody>
+{% for entry in entries %}<tr><td>{{ entry.shift.placement.employee.user.display_name }}</td><td>{{ entry.shift.placement.organization.name }}</td><td>{{ entry.shift.starts_at|date:'d-m-Y' }}</td><td><strong>{{ entry.total_hours }}</strong></td><td><span class="status">{{ entry.get_employer_approval_display }}</span></td><td><span class="status">{{ entry.get_employee_approval_display }}</span>{% if entry.employee_dispute_reason %}<small>{{ entry.employee_dispute_reason }}</small>{% endif %}</td><td>{% if entry.locked_at %}<span class="status green">Vergrendeld</span>{% else %}Open{% endif %}</td><td>{% if not entry.locked_at %}<a class="button button-small" href="{% url 'time_entry_correct' entry.pk %}">Corrigeren</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">Nog geen urenregels.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

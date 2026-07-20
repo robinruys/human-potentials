@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Planning{% endblock %}{% block page_title %}Planning{% endblock %}
+{% block page_subtitle %}Alle diensten van alle opdrachtgevers{% endblock %}
+{% block content %}
+<div class="split-layout">
+  <section class="panel form-panel"><h2>Dienst toevoegen</h2><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Inplannen</button></div></form></section>
+  <section class="panel"><div class="panel-header"><div><h2>Planning</h2><p>Vanaf twee weken geleden</p></div></div><div class="compact-list">
+    {% for shift in shifts %}<div class="list-row"><div><strong>{{ shift.placement.employee.user.display_name }}</strong><p>{{ shift.starts_at|date:'D d M Y H:i' }}–{{ shift.ends_at|date:'H:i' }} · {{ shift.placement.organization.name }}</p></div><div class="action-row"><span class="status">{{ shift.get_status_display }}</span><a class="button button-small" href="{% url 'shift_edit' shift.pk %}">Wijzigen</a></div></div>
+    {% empty %}<div class="empty">Nog geen diensten.</div>{% endfor %}
+  </div></section>
+</div>
+{% endblock %}

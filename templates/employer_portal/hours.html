@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Uren goedkeuren{% endblock %}{% block page_title %}Uren goedkeuren{% endblock %}
+{% block page_subtitle %}Controleer na de dienst eerst de werkelijke tijden en pauze{% endblock %}
+{% block content %}
+<div class="callout"><strong>Workflow</strong><p>Werkgever plant → dienst wordt gewerkt → werkgever controleert werkelijke uren → werknemer accordeert → Human Potentials exporteert naar de payroller.</p></div>
+<section class="panel table-wrap" style="margin-top:1rem"><table class="data-table"><thead><tr><th>Werknemer</th><th>Dienst</th><th>Geplande uren</th><th>Werkgever</th><th>Werknemer</th><th></th></tr></thead><tbody>
+{% for shift in shifts %}<tr><td>{{ shift.placement.employee.user.display_name }}</td><td>{{ shift.starts_at|date:'d-m-Y H:i' }}–{{ shift.ends_at|date:'H:i' }}</td><td>{{ shift.planned_hours }}</td><td><span class="status">{{ shift.time_entry.get_employer_approval_display|default:'Te beoordelen' }}</span></td><td><span class="status">{{ shift.time_entry.get_employee_approval_display|default:'Wacht op werkgever' }}</span></td><td>{% if shift.time_entry.locked_at %}<span class="status green">Geëxporteerd</span>{% elif shift.time_entry.employer_approval == 'approved' %}<span class="status green">Goedgekeurd</span>{% else %}<a class="button button-primary button-small" href="{% url 'employer_approve_shift' shift.pk %}">Uren controleren</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Nog geen gewerkte diensten.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}
