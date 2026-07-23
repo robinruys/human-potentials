@@ -1,3 +1,4 @@
+import re
 import shutil
 import tempfile
 from datetime import datetime, time, timedelta
@@ -11,12 +12,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
+    AccountInvitation,
     Document,
     EmployeeProfile,
     LeaveRequest,
     Organization,
     Placement,
     Shift,
+    StaffRequest,
     TimeEntry,
     TwoFactorDevice,
     User,
@@ -250,6 +253,144 @@ class PortalWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("password_reset_done"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("wachtwoord-herstellen", mail.outbox[0].body)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Human Potentials <welkom@example.nl>",
+    )
+    def test_admin_account_creation_sends_code_and_invitee_can_activate(self):
+        mail.outbox.clear()
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("invitations"),
+            {
+                "email": "nieuwe.werknemer@example.nl",
+                "first_name": "Nieuwe",
+                "last_name": "Werknemer",
+                "role": User.Role.EMPLOYEE,
+                "organization": "",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("activeer uw account", mail.outbox[0].subject.lower())
+
+        invitation = AccountInvitation.objects.get(email="nieuwe.werknemer@example.nl")
+        self.assertIsNotNone(invitation.email_sent_at)
+        code_match = re.search(r"\b([A-Z2-9]{5}-[A-Z2-9]{5})\b", mail.outbox[0].body)
+        link_match = re.search(r"http://testserver(/uitnodiging/[^\s]+/)", mail.outbox[0].body)
+        self.assertIsNotNone(code_match)
+        self.assertIsNotNone(link_match)
+        self.assertNotIn(code_match.group(1).replace("-", ""), invitation.activation_code_hash)
+
+        self.client.logout()
+        activation_response = self.client.post(
+            link_match.group(1),
+            {
+                "activation_code": code_match.group(1),
+                "new_password1": "Welkom-Human-2026!",
+                "new_password2": "Welkom-Human-2026!",
+            },
+        )
+        self.assertRedirects(
+            activation_response,
+            reverse("dashboard"),
+            fetch_redirect_response=False,
+        )
+        account = User.objects.get(username="nieuwe.werknemer@example.nl")
+        self.assertEqual(account.role, User.Role.EMPLOYEE)
+        self.assertTrue(hasattr(account, "employee_profile"))
+        invitation.refresh_from_db()
+        self.assertIsNotNone(invitation.accepted_at)
+
+    def test_employer_can_create_recurring_services_on_selected_weekdays(self):
+        first_monday = timezone.localdate() + timedelta(days=7 - timezone.localdate().weekday())
+        starts_at = at(first_monday, 8)
+        ends_at = at(first_monday, 16)
+        self.client.force_login(self.employer_a)
+        response = self.client.post(
+            reverse("employer_planning"),
+            {
+                "placement": self.placement.pk,
+                "starts_at": timezone.localtime(starts_at).strftime("%Y-%m-%dT%H:%M"),
+                "ends_at": timezone.localtime(ends_at).strftime("%Y-%m-%dT%H:%M"),
+                "break_minutes": 30,
+                "notes": "Vaste ochtenddienst",
+                "repeat_service": "on",
+                "repeat_weekdays": ["0", "2", "4"],
+                "repeat_until": (first_monday + timedelta(days=13)).isoformat(),
+            },
+        )
+        self.assertRedirects(response, reverse("employer_planning"))
+        recurring = Shift.objects.filter(
+            placement=self.placement,
+            created_by=self.employer_a,
+            starts_at__date__gte=first_monday,
+        ).order_by("starts_at")
+        self.assertEqual(recurring.count(), 6)
+        self.assertEqual(
+            [timezone.localtime(item.starts_at).date().weekday() for item in recurring],
+            [0, 2, 4, 0, 2, 4],
+        )
+
+    def test_admin_can_place_employee_with_client_and_fill_request(self):
+        candidate_user = User.objects.create_user(
+            username="plaatsing@example.nl",
+            email="plaatsing@example.nl",
+            password=self.password,
+            first_name="Kandidaat",
+            last_name="Plaatsing",
+            role=User.Role.EMPLOYEE,
+        )
+        candidate = EmployeeProfile.objects.create(
+            user=candidate_user,
+            payroll_employee_number="HP-T002",
+            status=EmployeeProfile.Status.AVAILABLE,
+            compliance_checked=True,
+            work_authorization_status="Arbeid toegestaan",
+        )
+        staff_request = StaffRequest.objects.create(
+            organization=self.org_b,
+            created_by=self.employer_b,
+            job_title="Inpakmedewerker",
+            sector="Productie",
+            location="Hoofddorp",
+            people_count=1,
+            hours_per_week=Decimal("32.00"),
+            start_date=timezone.localdate() + timedelta(days=7),
+            shift_description="Dagdienst",
+            status=StaffRequest.Status.OPEN,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("placement_create_for_employee", args=[candidate.pk]),
+            {
+                "employee": candidate.pk,
+                "organization": self.org_b.pk,
+                "staff_request": staff_request.pk,
+                "job_title": "Inpakmedewerker",
+                "work_location": "Hoofddorp",
+                "start_date": staff_request.start_date.isoformat(),
+                "end_date": "",
+                "hourly_wage": "15.00",
+                "billing_multiplier": "2.30",
+                "status": Placement.Status.ACTIVE,
+                "contract_status": Placement.ContractStatus.SIGNED,
+                "admin_notes": "Plaatsing gecontroleerd",
+            },
+        )
+        self.assertRedirects(response, reverse("admin_requests"))
+        placement = Placement.objects.get(employee=candidate, organization=self.org_b)
+        self.assertEqual(placement.staff_request, staff_request)
+        self.assertEqual(placement.status, Placement.Status.ACTIVE)
+        candidate.refresh_from_db()
+        staff_request.refresh_from_db()
+        self.assertEqual(candidate.status, EmployeeProfile.Status.ACTIVE)
+        self.assertEqual(staff_request.status, StaffRequest.Status.FILLED)
+
+        self.client.force_login(self.employer_b)
+        workers_page = self.client.get(reverse("employer_workers"))
+        self.assertContains(workers_page, "Kandidaat Plaatsing")
 
     def test_authenticated_pages_have_private_cache_and_security_headers(self):
         self.client.force_login(self.admin)

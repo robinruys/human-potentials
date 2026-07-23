@@ -45,7 +45,7 @@ Kopieer `.env.example` nooit één-op-één. Maak unieke secrets, beperk netwerk
 
 ## E-mail en accountrecovery
 
-Configureer SPF, DKIM en DMARC voor het verzenddomein. De wachtwoordherstellink onthult niet of een account bestaat. Een 2FA-reset blijft een beheeractie en vereist een apart identiteitscontroleproces.
+Configureer `DEFAULT_FROM_EMAIL` en alle `EMAIL_*`-variabelen uit `.env.example` met de gegevens van een echte SMTP-provider. Test na iedere deploy één nieuw account: de welkomstmail moet de activatielink en tijdelijke code bevatten. Configureer daarnaast SPF, DKIM en DMARC voor het verzenddomein. De wachtwoordherstellink onthult niet of een account bestaat. Een 2FA-reset blijft een beheeractie en vereist een apart identiteitscontroleproces.
 
 ## Go-live poorten
 

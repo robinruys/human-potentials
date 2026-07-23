@@ -157,13 +157,20 @@ class AccountInvitation(TimeStampedModel):
     role = models.CharField(max_length=20, choices=User.Role.choices)
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, null=True, blank=True, related_name="invitations")
     token_hash = models.CharField(max_length=64, unique=True)
+    activation_code_hash = models.CharField(max_length=255, blank=True)
     invited_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="sent_invitations")
     expires_at = models.DateTimeField()
+    email_sent_at = models.DateTimeField(null=True, blank=True)
     accepted_at = models.DateTimeField(null=True, blank=True)
 
     @property
     def is_valid(self):
-        return not self.accepted_at and self.expires_at > timezone.now()
+        return bool(
+            not self.accepted_at
+            and self.activation_code_hash
+            and self.email_sent_at
+            and self.expires_at > timezone.now()
+        )
 
 
 class EmployeeProfile(TimeStampedModel):

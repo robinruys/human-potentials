@@ -1,8 +1,13 @@
+from datetime import date, timedelta
+
 from django import forms
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth.hashers import check_password
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.utils import timezone
 
 from .models import (
     AbsenceReport,
@@ -180,11 +185,34 @@ class InvitationForm(StyledFormMixin, forms.ModelForm):
         email = self.cleaned_data["email"].lower().strip()
         if User.objects.filter(username=email).exists():
             raise ValidationError("Voor dit e-mailadres bestaat al een account.")
+        if AccountInvitation.objects.filter(
+            email__iexact=email,
+            accepted_at__isnull=True,
+            email_sent_at__isnull=False,
+            expires_at__gt=timezone.now(),
+        ).exists():
+            raise ValidationError("Voor dit e-mailadres staat al een geldige uitnodiging open.")
         return email
 
 
 class InvitationAcceptForm(StyledFormMixin, SetPasswordForm):
-    pass
+    activation_code = forms.CharField(
+        label="Tijdelijke code",
+        min_length=10,
+        max_length=16,
+        help_text="Neem de tijdelijke code exact over uit de welkomstmail.",
+    )
+    field_order = ["activation_code", "new_password1", "new_password2"]
+
+    def __init__(self, user, *args, invitation, **kwargs):
+        self.invitation = invitation
+        super().__init__(user, *args, **kwargs)
+
+    def clean_activation_code(self):
+        code = self.cleaned_data["activation_code"].replace(" ", "").replace("-", "").upper()
+        if not self.invitation.activation_code_hash or not check_password(code, self.invitation.activation_code_hash):
+            raise ValidationError("De tijdelijke code is ongeldig.")
+        return code
 
 
 class OrganizationForm(StyledFormMixin, forms.ModelForm):
@@ -329,6 +357,18 @@ class PlacementForm(StyledFormMixin, forms.ModelForm):
         fields = ["employee", "organization", "staff_request", "job_title", "work_location", "start_date", "end_date", "hourly_wage", "billing_multiplier", "status", "contract_status", "admin_notes"]
         widgets = {"start_date": forms.DateInput(attrs={"type": "date"}), "end_date": forms.DateInput(attrs={"type": "date"}), "admin_notes": forms.Textarea(attrs={"rows": 3})}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["employee"].queryset = EmployeeProfile.objects.exclude(status=EmployeeProfile.Status.INACTIVE).select_related("user")
+        self.fields["organization"].queryset = Organization.objects.filter(status=Organization.Status.ACTIVE)
+        request_qs = StaffRequest.objects.filter(status__in=[StaffRequest.Status.OPEN, StaffRequest.Status.MATCHING])
+        if self.instance and self.instance.pk and self.instance.staff_request_id:
+            request_qs = request_qs | StaffRequest.objects.filter(pk=self.instance.staff_request_id)
+        self.fields["staff_request"].queryset = request_qs.select_related("organization").distinct()
+        if self.instance and self.instance.pk:
+            self.fields["employee"].disabled = True
+            self.fields["organization"].disabled = True
+
     def clean(self):
         cleaned = super().clean()
         employee = cleaned.get("employee")
@@ -343,17 +383,63 @@ class PlacementForm(StyledFormMixin, forms.ModelForm):
         if cleaned.get("status") == Placement.Status.ACTIVE and employee:
             if not employee.compliance_checked or not employee.work_authorization_status:
                 self.add_error("status", "Maak de dossier- en arbeidsgerechtigdheidscontrole compleet voordat de plaatsing actief wordt.")
+        if employee and start and cleaned.get("status") in {Placement.Status.APPROVED, Placement.Status.ACTIVE}:
+            overlap_end = end or date.max
+            overlapping = (
+                Placement.objects.filter(
+                    employee=employee,
+                    status__in=[Placement.Status.APPROVED, Placement.Status.ACTIVE],
+                    start_date__lte=overlap_end,
+                )
+                .filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
+            )
+            if self.instance and self.instance.pk:
+                overlapping = overlapping.exclude(pk=self.instance.pk)
+            if overlapping.exists():
+                self.add_error("employee", "Deze werknemer heeft in deze periode al een goedgekeurde of actieve plaatsing.")
         return cleaned
 
 
 class ShiftForm(StyledFormMixin, forms.ModelForm):
+    WEEKDAYS = [
+        ("0", "Maandag"),
+        ("1", "Dinsdag"),
+        ("2", "Woensdag"),
+        ("3", "Donderdag"),
+        ("4", "Vrijdag"),
+        ("5", "Zaterdag"),
+        ("6", "Zondag"),
+    ]
+    repeat_service = forms.BooleanField(
+        label="Repeterende dienst",
+        required=False,
+        help_text="Maak dezelfde dienst automatisch aan op de gekozen weekdagen.",
+    )
+    repeat_weekdays = forms.MultipleChoiceField(
+        label="Herhalen op",
+        required=False,
+        choices=WEEKDAYS,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "weekday-options"}),
+    )
+    repeat_until = forms.DateField(
+        label="Herhalen tot en met",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        help_text="Maximaal 26 weken vanaf de eerste dienst.",
+    )
+
     class Meta:
         model = Shift
         fields = ["placement", "starts_at", "ends_at", "break_minutes", "notes"]
         widgets = {"starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, allow_recurrence=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.allow_recurrence = allow_recurrence
+        if not allow_recurrence:
+            self.fields.pop("repeat_service")
+            self.fields.pop("repeat_weekdays")
+            self.fields.pop("repeat_until")
         self.fields["starts_at"].input_formats = ["%Y-%m-%dT%H:%M"]
         self.fields["ends_at"].input_formats = ["%Y-%m-%dT%H:%M"]
 
@@ -369,6 +455,21 @@ class ShiftForm(StyledFormMixin, forms.ModelForm):
             work_date = starts_at.date()
             if work_date < placement.start_date or (placement.end_date and work_date > placement.end_date):
                 self.add_error("starts_at", "De dienst valt buiten de looptijd van de plaatsing.")
+        if self.allow_recurrence and cleaned.get("repeat_service"):
+            weekdays = cleaned.get("repeat_weekdays") or []
+            repeat_until = cleaned.get("repeat_until")
+            if not weekdays:
+                self.add_error("repeat_weekdays", "Kies minimaal één weekdag.")
+            if not repeat_until:
+                self.add_error("repeat_until", "Kies tot en met welke datum de dienst wordt herhaald.")
+            elif starts_at:
+                first_date = timezone.localtime(starts_at).date()
+                if repeat_until < first_date:
+                    self.add_error("repeat_until", "De einddatum ligt vóór de eerste dienst.")
+                if repeat_until > first_date + timedelta(weeks=26):
+                    self.add_error("repeat_until", "Een repeterende dienst kan maximaal 26 weken vooruit worden gepland.")
+                if placement and placement.end_date and repeat_until > placement.end_date:
+                    self.add_error("repeat_until", "De herhaling loopt door na het einde van de plaatsing.")
         return cleaned
 
 

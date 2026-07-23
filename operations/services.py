@@ -1,15 +1,27 @@
 import csv
 import hashlib
 import io
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 from openpyxl import Workbook
 
-from .models import AuditLog, PayrollExport, PayrollExportItem, TimeEntry, User
+from .models import (
+    AuditLog,
+    EmployeeProfile,
+    PayrollExport,
+    PayrollExportItem,
+    Placement,
+    Shift,
+    StaffRequest,
+    TimeEntry,
+    User,
+)
 
 
 def client_ip(request):
@@ -43,6 +55,107 @@ def can_access_document(user, document):
         profile_id = getattr(getattr(user, "employee_profile", None), "id", None)
         return document.visibility in {document.Visibility.EMPLOYEE, document.Visibility.BOTH} and document.employee_id == profile_id
     return False
+
+
+def _shift_conflicts(*, placement, starts_at, ends_at):
+    return Shift.objects.filter(
+        placement__employee=placement.employee,
+        status__in=[Shift.Status.PLANNED, Shift.Status.WORKED],
+        starts_at__lt=ends_at,
+        ends_at__gt=starts_at,
+    ).exists()
+
+
+@transaction.atomic
+def create_shifts_from_form(*, form, created_by):
+    """Create one shift or a bounded weekday recurrence from a valid ShiftForm."""
+    template = form.save(commit=False)
+    template.created_by = created_by
+    repeat = form.cleaned_data.get("repeat_service", False)
+    if not repeat:
+        if _shift_conflicts(placement=template.placement, starts_at=template.starts_at, ends_at=template.ends_at):
+            raise ValidationError("Deze werknemer heeft op dit tijdstip al een dienst.")
+        template.save()
+        return [template], 0
+
+    local_start = timezone.localtime(template.starts_at)
+    duration = template.ends_at - template.starts_at
+    first_date = local_start.date()
+    repeat_until = form.cleaned_data["repeat_until"]
+    weekdays = {int(value) for value in form.cleaned_data["repeat_weekdays"]}
+    current = first_date
+    created = []
+    skipped = 0
+    while current <= repeat_until:
+        if current.weekday() in weekdays:
+            starts_at = timezone.make_aware(
+                datetime.combine(current, local_start.time().replace(tzinfo=None)),
+                timezone.get_current_timezone(),
+            )
+            ends_at = starts_at + duration
+            duplicate = Shift.objects.filter(placement=template.placement, starts_at=starts_at).exists()
+            conflict = _shift_conflicts(placement=template.placement, starts_at=starts_at, ends_at=ends_at)
+            if duplicate or conflict:
+                skipped += 1
+            else:
+                created.append(
+                    Shift.objects.create(
+                        placement=template.placement,
+                        starts_at=starts_at,
+                        ends_at=ends_at,
+                        break_minutes=template.break_minutes,
+                        status=Shift.Status.PLANNED,
+                        created_by=created_by,
+                        notes=template.notes,
+                    )
+                )
+        current += timedelta(days=1)
+    if not created:
+        raise ValidationError("Er konden geen nieuwe diensten worden gemaakt. Controleer de gekozen dagen en bestaande planning.")
+    return created, skipped
+
+
+def _synchronize_staff_request(staff_request_id):
+    if not staff_request_id:
+        return
+    request_item = StaffRequest.objects.filter(pk=staff_request_id).first()
+    if not request_item or request_item.status == StaffRequest.Status.CANCELLED:
+        return
+    active_count = request_item.placements.filter(status=Placement.Status.ACTIVE).count()
+    if active_count >= request_item.people_count:
+        new_status = StaffRequest.Status.FILLED
+    elif request_item.placements.exclude(status=Placement.Status.ENDED).exists():
+        new_status = StaffRequest.Status.MATCHING
+    else:
+        new_status = StaffRequest.Status.OPEN
+    if request_item.status != new_status:
+        request_item.status = new_status
+        request_item.save(update_fields=["status", "updated_at"])
+
+
+@transaction.atomic
+def synchronize_placement(*, placement, previous_staff_request_id=None):
+    """Keep candidate and vacancy states consistent after a placement change."""
+    profile = EmployeeProfile.objects.select_for_update().get(pk=placement.employee_id)
+    current = Placement.objects.filter(employee=profile).exclude(status=Placement.Status.ENDED)
+    if current.filter(status=Placement.Status.ACTIVE).exists():
+        new_status = EmployeeProfile.Status.ACTIVE
+    elif current.filter(status=Placement.Status.APPROVED).exists():
+        new_status = EmployeeProfile.Status.PLACED
+    elif current.filter(status=Placement.Status.PROPOSED).exists():
+        new_status = EmployeeProfile.Status.PROPOSED
+    elif profile.compliance_checked and profile.work_authorization_status:
+        new_status = EmployeeProfile.Status.AVAILABLE
+    elif profile.work_authorization_status:
+        new_status = EmployeeProfile.Status.WORK_AUTHORIZED
+    else:
+        new_status = profile.status
+    if profile.status != new_status:
+        profile.status = new_status
+        profile.save(update_fields=["status", "updated_at"])
+    _synchronize_staff_request(placement.staff_request_id)
+    if previous_staff_request_id and previous_staff_request_id != placement.staff_request_id:
+        _synchronize_staff_request(previous_staff_request_id)
 
 
 def _safe_text(value):

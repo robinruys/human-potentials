@@ -1,0 +1,18 @@
+Welkom {{ invitation.first_name }},
+
+Er is een {{ invitation.get_role_display|lower }}account voor u aangemaakt bij Human Potentials.
+
+Activeer uw account via:
+{{ invitation_link }}
+
+Uw tijdelijke code:
+{{ activation_code }}
+
+De link en code zijn geldig tot {{ expires_at|date:"d-m-Y H:i" }}.
+
+Tijdens de activatie kiest u zelf een sterk wachtwoord. Daarna stelt u tweestapsverificatie in. Deel de tijdelijke code niet met anderen.
+
+Heeft u deze uitnodiging niet verwacht? Reageer dan niet en neem contact op met Human Potentials.
+
+Met vriendelijke groet,
+Human Potentials

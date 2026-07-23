@@ -1,20 +1,21 @@
 {% extends 'base.html' %}
 {% block title %}Accounts{% endblock %}
 {% block page_title %}Accounts & toegang{% endblock %}
-{% block page_subtitle %}Iedere gebruiker heeft één rol, een eigen wachtwoord en verplichte 2FA{% endblock %}
+{% block page_subtitle %}Welkomstmail, tijdelijke activatiecode, eigen wachtwoord en verplichte 2FA{% endblock %}
 {% block content %}
 <div class="split-layout">
   <section class="panel form-panel">
-    <h2>Nieuw account uitnodigen</h2>
+    <h2>Nieuw account aanmaken</h2>
     <form method="post">
       {% csrf_token %}
       <div class="form-grid">{% include 'shared/form_fields.html' %}</div>
-      <div class="form-actions"><button class="button button-primary" type="submit">Uitnodiging maken</button></div>
+      <div class="form-actions"><button class="button button-primary" type="submit">Account en welkomstmail maken</button></div>
     </form>
-    {% if invitation_link %}
+    {% if welcome_email_sent %}
       <div class="callout">
-        <strong>Eenmalige uitnodigingslink</strong>
-        <p>Deel deze link via een afzonderlijk, betrouwbaar kanaal. Hij verloopt automatisch.</p>
+        <strong>Welkomstmail verzonden</strong>
+        <p>De e-mail bevat de activatielink en deze tijdelijke code. De code wordt hierna niet opnieuw getoond en verloopt automatisch.</p>
+        <div class="temporary-code"><span>Tijdelijke code</span><code>{{ activation_code }}</code></div>
         <div class="copy-box"><input id="invite-link" class="form-control" readonly value="{{ invitation_link }}"><button class="button" type="button" onclick="navigator.clipboard.writeText(document.getElementById('invite-link').value)">Kopieer</button></div>
       </div>
     {% endif %}
@@ -36,10 +37,10 @@
   </section>
 </div>
 <section class="panel" style="margin-top:1rem">
-  <div class="panel-header"><div><h2>Recente uitnodigingen</h2><p>De geheime link wordt na aanmaken niet opnieuw getoond</p></div></div>
+  <div class="panel-header"><div><h2>Recente uitnodigingen</h2><p>Activatielink en tijdelijke code verlopen automatisch</p></div></div>
   <div class="compact-list">
     {% for invite in invitations %}
-      <div class="list-row"><div><strong>{{ invite.first_name }} {{ invite.last_name }}</strong><p>{{ invite.email }} · {{ invite.get_role_display }}{% if invite.organization %} · {{ invite.organization.name }}{% endif %}</p></div>{% if invite.accepted_at %}<span class="status green">Geactiveerd</span>{% elif invite.is_valid %}<span class="status">Open</span>{% else %}<span class="status orange">Verlopen</span>{% endif %}</div>
+      <div class="list-row"><div><strong>{{ invite.first_name }} {{ invite.last_name }}</strong><p>{{ invite.email }} · {{ invite.get_role_display }}{% if invite.organization %} · {{ invite.organization.name }}{% endif %}{% if invite.email_sent_at %} · mail verzonden {{ invite.email_sent_at|date:'d-m H:i' }}{% endif %}</p></div>{% if invite.accepted_at %}<span class="status green">Geactiveerd</span>{% elif invite.is_valid %}<span class="status">Wacht op activatie</span>{% else %}<span class="status orange">Verlopen</span>{% endif %}</div>
     {% empty %}<div class="empty">Nog geen uitnodigingen.</div>{% endfor %}
   </div>
 </section>

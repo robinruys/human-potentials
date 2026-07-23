@@ -5,11 +5,11 @@ Werkend MVP voor de operationele uitvoering van Human Potentials: productieperso
 ## Wat werkt
 
 - vier strikt gescheiden rollen: admin, intercedent, werkgever en flexwerker;
-- accountuitnodigingen, sterke wachtwoorden, verplicht TOTP-2FA, herstelcodes en wachtwoordherstel;
+- automatische welkomstmail met tijdelijke activatiecode, sterke wachtwoorden, verplicht TOTP-2FA, herstelcodes en wachtwoordherstel;
 - ATS-kandidatenbeheer met de volledige statuspijplijn, afgeschermde identiteitsvelden en dossiercontrole;
 - CRM voor opdrachtgevers en kandidaten, inclusief contactmomenten, opvolging, contactpersonen en vestigingen;
-- vacatures, personeelsaanvragen, matching en plaatsingen;
-- overzichtelijke weekplanning, verlof, ziekteverzuim zonder medische gegevens en beschikbaarheid;
+- vacatures, personeelsaanvragen, matching en gesynchroniseerde plaatsingen;
+- overzichtelijke weekplanning met repeterende diensten per weekdag, verlof, ziekteverzuim zonder medische gegevens en beschikbaarheid;
 - urenworkflow: werkgever keurt eerst goed, werknemer accordeert daarna;
 - administratieve correctie vóór export, met nieuwe goedkeuring door beide partijen;
 - afgeschermde documenten, rolgebonden download en bewijsregistratie van ondertekening;

@@ -2,7 +2,7 @@
 {% block title %}{{ profile.user.display_name }}{% endblock %}{% block page_title %}{{ profile.user.display_name }}{% endblock %}
 {% block page_subtitle %}Kandidatendossier · {{ profile.payroll_employee_number }}{% endblock %}
 {% block content %}
-<div class="section-toolbar"><div><span class="status">{{ profile.get_status_display }}</span></div><a class="button button-primary" href="{% url 'intercedent_candidate_edit' profile.pk %}">Profiel & status wijzigen</a></div>
+<div class="section-toolbar"><div><span class="status">{{ profile.get_status_display }}</span></div><div class="action-row"><a class="button" href="{% url 'intercedent_matching' %}?werknemer={{ profile.pk }}">Koppelen aan opdrachtgever</a><a class="button button-primary" href="{% url 'intercedent_candidate_edit' profile.pk %}">Profiel & status wijzigen</a></div></div>
 <section class="panel pipeline-panel"><div class="panel-header"><div><h2>ATS-pijplijn</h2><p>Elke statuswijziging wordt vastgelegd in de auditlog.</p></div></div><div class="ats-pipeline">{% for code,label in pipeline %}<div class="ats-step{% if code == profile.status %} current{% endif %}"><span></span><b>{{ label }}</b></div>{% endfor %}</div></section>
 <div class="dashboard-grid">
   <section class="panel"><div class="panel-header"><div><h2>Persoons- en inzetgegevens</h2><p>Uitsluitend voor bevoegde interne medewerkers</p></div><span class="privacy-badge">Vertrouwelijk</span></div><div class="panel-body"><div class="detail-grid">

@@ -45,6 +45,7 @@ urlpatterns = [
     path("beheer/aanvragen/", views.admin_requests, name="admin_requests"),
     path("beheer/plaatsing/nieuw/", views.placement_form, name="placement_create"),
     path("beheer/plaatsing/nieuw/<int:request_pk>/", views.placement_form, name="placement_create_for_request"),
+    path("beheer/werknemers/<int:employee_pk>/plaatsen/", views.placement_form, name="placement_create_for_employee"),
     path("beheer/plaatsing/<int:pk>/", views.placement_form, name="placement_edit"),
     path("beheer/planning/", views.admin_planning, name="admin_planning"),
     path("planning/<int:pk>/wijzigen/", views.shift_edit, name="shift_edit"),

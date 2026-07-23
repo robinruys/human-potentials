@@ -120,6 +120,7 @@ EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10"))
 
 ENFORCE_2FA = os.environ.get("HP_ENFORCE_2FA", "1") == "1"
 FIELD_ENCRYPTION_KEY = os.environ.get("HP_FIELD_ENCRYPTION_KEY", "")

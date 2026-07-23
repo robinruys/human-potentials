@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nl">
+<body style="margin:0;padding:0;background:#f1f5f7;color:#172934;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f7;padding:32px 12px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #d7e0e5;border-radius:14px">
+        <tr><td style="padding:32px">
+          <div style="font-size:24px;font-weight:700;color:#244d68">human <span style="color:#172934">potentials</span></div>
+          <h1 style="margin:32px 0 12px;font-size:28px;line-height:1.2">Welkom, {{ invitation.first_name }}</h1>
+          <p style="margin:0 0 20px;line-height:1.6;color:#667985">Er is een {{ invitation.get_role_display|lower }}account voor u aangemaakt. Activeer het account en kies daarna zelf een sterk wachtwoord.</p>
+          <p style="margin:0 0 12px"><a href="{{ invitation_link }}" style="display:inline-block;padding:13px 20px;border-radius:8px;background:#244d68;color:#ffffff;text-decoration:none;font-weight:700">Account activeren</a></p>
+          <div style="margin:24px 0;padding:18px;border-left:5px solid #4f826b;border-radius:8px;background:#edf5f0">
+            <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#667985">Tijdelijke code</div>
+            <div style="margin-top:6px;font-size:24px;font-weight:800;letter-spacing:3px;color:#244d68">{{ activation_code }}</div>
+          </div>
+          <p style="line-height:1.6;color:#667985">De link en code zijn geldig tot <strong>{{ expires_at|date:"d-m-Y H:i" }}</strong>. Daarna stelt u tweestapsverificatie in. Deel deze code niet met anderen.</p>
+          <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#82919a">Heeft u deze uitnodiging niet verwacht? Gebruik de link dan niet en neem contact op met Human Potentials.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

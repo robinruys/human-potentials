@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -8,11 +9,13 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils import timezone
@@ -79,7 +82,17 @@ from .security import (
     sha256_file,
     verify_totp,
 )
-from .services import audit, can_access_document, client_ip, create_payroll_export
+from .services import (
+    audit,
+    can_access_document,
+    client_ip,
+    create_payroll_export,
+    create_shifts_from_form,
+    synchronize_placement,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 def home(request):
@@ -256,7 +269,7 @@ def accept_invitation(request, token):
     if not invitation.is_valid:
         return render(request, "accounts/invitation_invalid.html", status=410)
     unsaved_user = User(username=invitation.email.lower(), email=invitation.email.lower(), first_name=invitation.first_name, last_name=invitation.last_name, role=invitation.role, organization=invitation.organization)
-    form = InvitationAcceptForm(unsaved_user, request.POST or None)
+    form = InvitationAcceptForm(unsaved_user, request.POST or None, invitation=invitation)
     if request.method == "POST" and form.is_valid():
         user = form.save(commit=False)
         user.save()
@@ -362,18 +375,60 @@ def employee_edit(request, pk):
 def invitations(request):
     form = InvitationForm(request.POST or None)
     invitation_link = None
+    activation_code = None
+    welcome_email_sent = False
     if request.method == "POST" and form.is_valid():
-        invitation = form.save(commit=False)
-        raw_token = secrets.token_urlsafe(32)
-        invitation.token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-        invitation.invited_by = request.user
-        invitation.expires_at = timezone.now() + timedelta(hours=settings.INVITATION_HOURS)
-        invitation.save()
-        invitation_link = request.build_absolute_uri(reverse("accept_invitation", args=[raw_token]))
-        audit(request, "account.invited", invitation, {"role": invitation.role})
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        normalized_code = "".join(secrets.choice(alphabet) for _ in range(10))
+        activation_code = f"{normalized_code[:5]}-{normalized_code[5:]}"
+        try:
+            with transaction.atomic():
+                invitation = form.save(commit=False)
+                raw_token = secrets.token_urlsafe(32)
+                invitation.token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+                invitation.activation_code_hash = make_password(normalized_code)
+                invitation.invited_by = request.user
+                invitation.expires_at = timezone.now() + timedelta(hours=settings.INVITATION_HOURS)
+                invitation.save()
+                invitation_link = request.build_absolute_uri(reverse("accept_invitation", args=[raw_token]))
+                email_context = {
+                    "invitation": invitation,
+                    "invitation_link": invitation_link,
+                    "activation_code": activation_code,
+                    "expires_at": timezone.localtime(invitation.expires_at),
+                }
+                email = EmailMultiAlternatives(
+                    subject="Welkom bij Human Potentials – activeer uw account",
+                    body=render_to_string("accounts/welcome_email.txt", email_context),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[invitation.email],
+                )
+                email.attach_alternative(render_to_string("accounts/welcome_email.html", email_context), "text/html")
+                email.send(fail_silently=False)
+                invitation.email_sent_at = timezone.now()
+                invitation.save(update_fields=["email_sent_at", "updated_at"])
+                audit(request, "account.invited", invitation, {"role": invitation.role, "welcome_email_sent": True})
+                welcome_email_sent = True
+                messages.success(request, f"De welkomstmail is verzonden naar {invitation.email}.")
+        except Exception:
+            logger.exception("Welkomstmail kon niet worden verzonden")
+            invitation_link = None
+            activation_code = None
+            form.add_error(None, "Het account is niet aangemaakt omdat de welkomstmail niet kon worden verzonden. Controleer de e-mailinstellingen en probeer opnieuw.")
     recent = AccountInvitation.objects.select_related("organization", "invited_by")[:20]
     accounts = User.objects.select_related("organization").order_by("role", "last_name", "first_name")
-    return render(request, "admin_portal/invitations.html", {"form": form, "invitation_link": invitation_link, "invitations": recent, "accounts": accounts})
+    return render(
+        request,
+        "admin_portal/invitations.html",
+        {
+            "form": form,
+            "invitation_link": invitation_link,
+            "activation_code": activation_code,
+            "welcome_email_sent": welcome_email_sent,
+            "invitations": recent,
+            "accounts": accounts,
+        },
+    )
 
 
 @require_POST
@@ -612,6 +667,7 @@ def intercedent_vacancy_form(request, pk=None):
 def intercedent_matching(request):
     initial = {}
     vacancy_id = request.GET.get("vacature")
+    employee_id = request.GET.get("werknemer")
     if vacancy_id:
         vacancy = get_object_or_404(StaffRequest, pk=vacancy_id)
         initial = {
@@ -621,20 +677,15 @@ def intercedent_matching(request):
             "work_location": vacancy.location,
             "start_date": vacancy.start_date,
         }
+    if employee_id:
+        initial["employee"] = get_object_or_404(EmployeeProfile, pk=employee_id)
     form = PlacementForm(request.POST or None, initial=initial)
     form.fields["employee"].queryset = EmployeeProfile.objects.filter(
         status__in=[EmployeeProfile.Status.WORK_AUTHORIZED, EmployeeProfile.Status.AVAILABLE, EmployeeProfile.Status.PROPOSED, EmployeeProfile.Status.PLACED]
     ).select_related("user")
     if request.method == "POST" and form.is_valid():
         placement = form.save()
-        if placement.status == Placement.Status.ACTIVE:
-            placement.employee.status = EmployeeProfile.Status.ACTIVE
-        elif placement.status in {Placement.Status.PROPOSED, Placement.Status.APPROVED}:
-            placement.employee.status = EmployeeProfile.Status.PROPOSED if placement.status == Placement.Status.PROPOSED else EmployeeProfile.Status.PLACED
-        placement.employee.save(update_fields=["status", "updated_at"])
-        if placement.staff_request and placement.staff_request.status == StaffRequest.Status.OPEN:
-            placement.staff_request.status = StaffRequest.Status.MATCHING
-            placement.staff_request.save(update_fields=["status", "updated_at"])
+        synchronize_placement(placement=placement)
         audit(request, "matching.placement.created", placement, {"status": placement.status})
         messages.success(request, "Match en plaatsingsstatus opgeslagen.")
         return redirect("intercedent_matching")
@@ -672,23 +723,19 @@ def admin_requests(request):
 
 
 @role_required(User.Role.ADMIN)
-def placement_form(request, request_pk=None, pk=None):
+def placement_form(request, request_pk=None, pk=None, employee_pk=None):
     instance = get_object_or_404(Placement, pk=pk) if pk else None
+    previous_staff_request_id = instance.staff_request_id if instance else None
     initial = {}
-    staff_request = None
     if request_pk:
         staff_request = get_object_or_404(StaffRequest, pk=request_pk)
         initial = {"staff_request": staff_request, "organization": staff_request.organization, "job_title": staff_request.job_title, "work_location": staff_request.location, "start_date": staff_request.start_date, "billing_multiplier": staff_request.organization.default_multiplier}
+    if employee_pk:
+        initial["employee"] = get_object_or_404(EmployeeProfile, pk=employee_pk)
     form = PlacementForm(request.POST or None, initial=initial, instance=instance)
     if request.method == "POST" and form.is_valid():
         placement = form.save()
-        if placement.status == Placement.Status.ACTIVE:
-            placement.employee.status = EmployeeProfile.Status.ACTIVE
-            placement.employee.save(update_fields=["status", "updated_at"])
-        if placement.staff_request:
-            active_matches = placement.staff_request.placements.filter(status=Placement.Status.ACTIVE).count()
-            placement.staff_request.status = StaffRequest.Status.FILLED if active_matches >= placement.staff_request.people_count else StaffRequest.Status.MATCHING
-            placement.staff_request.save(update_fields=["status", "updated_at"])
+        synchronize_placement(placement=placement, previous_staff_request_id=previous_staff_request_id)
         audit(request, "placement.updated" if instance else "placement.created", placement)
         messages.success(request, "Werknemer is gekoppeld aan de opdrachtgever.")
         return redirect("admin_requests")
@@ -743,14 +790,20 @@ def _week_context(request, shifts, leave_requests=None):
 
 @role_required(User.Role.ADMIN)
 def admin_planning(request):
-    form = ShiftForm(request.POST or None)
+    form = ShiftForm(request.POST or None, allow_recurrence=True)
     if request.method == "POST" and form.is_valid():
-        shift = form.save(commit=False)
-        shift.created_by = request.user
-        shift.save()
-        audit(request, "shift.created", shift)
-        messages.success(request, "Dienst toegevoegd.")
-        return redirect("admin_planning")
+        try:
+            shifts, skipped = create_shifts_from_form(form=form, created_by=request.user)
+        except ValidationError as exc:
+            form.add_error(None, exc.messages[0])
+        else:
+            for shift in shifts:
+                audit(request, "shift.created", shift, {"recurring_batch": len(shifts) > 1})
+            message = f"{len(shifts)} dienst{'en' if len(shifts) != 1 else ''} toegevoegd."
+            if skipped:
+                message += f" {skipped} bestaande of overlappende dienst{'en' if skipped != 1 else ''} overgeslagen."
+            messages.success(request, message)
+            return redirect("admin_planning")
     return render(request, "admin_portal/planning.html", {"shifts": _planning_queryset(request.user), "form": form})
 
 
@@ -894,17 +947,24 @@ def employer_worker_detail(request, pk):
 
 @role_required(User.Role.EMPLOYER)
 def employer_planning(request):
-    form = ShiftForm(request.POST or None)
+    form = ShiftForm(request.POST or None, allow_recurrence=True)
     form.fields["placement"].queryset = Placement.objects.filter(organization=request.user.organization, status=Placement.Status.ACTIVE)
     if request.method == "POST" and form.is_valid():
-        shift = form.save(commit=False)
-        if shift.placement.organization_id != request.user.organization_id:
+        placement = form.cleaned_data["placement"]
+        if placement.organization_id != request.user.organization_id:
             raise PermissionDenied
-        shift.created_by = request.user
-        shift.save()
-        audit(request, "shift.created", shift)
-        messages.success(request, "Dienst toegevoegd aan de planning.")
-        return redirect("employer_planning")
+        try:
+            shifts, skipped = create_shifts_from_form(form=form, created_by=request.user)
+        except ValidationError as exc:
+            form.add_error(None, exc.messages[0])
+        else:
+            for shift in shifts:
+                audit(request, "shift.created", shift, {"recurring_batch": len(shifts) > 1})
+            message = f"{len(shifts)} dienst{'en' if len(shifts) != 1 else ''} toegevoegd aan de planning."
+            if skipped:
+                message += f" {skipped} bestaande of overlappende dienst{'en' if skipped != 1 else ''} overgeslagen."
+            messages.success(request, message)
+            return redirect("employer_planning")
     leave = LeaveRequest.objects.select_related("employee__user").filter(
         employee__placements__organization=request.user.organization,
         employee__placements__status=Placement.Status.ACTIVE,
