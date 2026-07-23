@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Matching{% endblock %}{% block page_title %}Matching{% endblock %}
+{% block page_subtitle %}Koppel een werkgerechtigde kandidaat aan een vacature of klant{% endblock %}
+{% block content %}
+<div class="split-layout">
+  <section class="panel form-panel"><h2>Nieuwe match</h2><p class="privacy-note">Alleen kandidaten met een gecontroleerde of beschikbare ATS-status worden aangeboden. Gevoelige persoonsgegevens worden niet met de werkgever gedeeld.</p><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Match opslaan</button></div></form></section>
+  <section class="panel"><div class="panel-header"><div><h2>Matches & plaatsingen</h2><p>Van voorstel naar actieve inzet</p></div></div><div class="compact-list">{% for placement in placements %}<div class="list-row"><div><strong>{{ placement.employee.user.display_name }} → {{ placement.organization.name }}</strong><p>{{ placement.job_title }} · {{ placement.start_date|date:'d-m-Y' }}{% if placement.staff_request %} · {{ placement.staff_request.job_title }}{% endif %}</p></div><span class="status">{{ placement.get_status_display }}</span></div>{% empty %}<div class="empty">Nog geen matches.</div>{% endfor %}</div></section>
+</div>
+{% endblock %}

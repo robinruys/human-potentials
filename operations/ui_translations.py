@@ -422,6 +422,127 @@ FA.update({
 })
 
 
+# Employee-only portal additions. Internal ATS, CRM, compliance and employer
+# terminology deliberately remains Dutch; flex workers can use every employee
+# workflow in their selected language.
+EN.update({
+    "Weekplanning": "Weekly schedule", "Verlof": "Leave", "Uren accorderen": "Approve hours", "Beveiligde omgeving": "Secure environment",
+    "Uw planning, verlof, uren en documenten": "Your schedule, leave, hours and documents",
+    "Bekijk mijn weekplanning": "View my weekly schedule", "Verlof aanvragen": "Request leave", "Volg de status van uw aanvraag": "Track the status of your request",
+    "Controleer na goedkeuring door de werkgever": "Check after the employer has approved", "Loonstroken, contract en jaaropgaven": "Payslips, contract and annual statements",
+    "Diensten, tijden en standplaatsen per week": "Shifts, times and work locations by week", "Vorige week": "Previous week", "Volgende week": "Next week",
+    "Mijn bevestigde rooster": "My confirmed schedule", "Geen dienst": "No shift", "Goedgekeurd verlof": "Approved leave",
+    "Vraag verlof of niet-beschikbare dagen aan": "Request leave or unavailable days", "Nieuwe aanvraag": "New request",
+    "Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.": "Do not include medical information. A short practical explanation is enough.",
+    "Type aanvraag": "Request type", "Toelichting": "Explanation", "Aanvraag indienen": "Submit request", "Mijn aanvragen": "My requests",
+    "Status en beslissing per periode": "Status and decision for each period", "Intrekken": "Withdraw", "Nog geen verlofaanvragen.": "No leave requests yet.",
+    "Verlof": "Leave", "In behandeling": "Pending", "Afgewezen": "Rejected", "Ingetrokken": "Withdrawn",
+    "Mijn werk": "My work", "Ontbreekt": "Missing", "Concept": "Draft", "Ter ondertekening": "Awaiting signature", "Betwist": "Disputed",
+    "Werkcontract": "Employment contract", "Loonstrook": "Payslip", "Jaaropgave": "Annual statement", "Werkvergunning / TWV": "Work authorization / TWV",
+    "Document werknemer": "Worker document", "Overig": "Other", "Tot en met": "Through", "Geen medische gegevens vastleggen.": "Do not record medical information.",
+    "Uw verlofaanvraag is ingediend.": "Your leave request has been submitted.", "Uw aanvraag is ingetrokken.": "Your request has been withdrawn.",
+})
+
+AR.update({
+    "Weekplanning": "الجدول الأسبوعي", "Verlof": "إجازة", "Uren accorderen": "اعتماد الساعات", "Beveiligde omgeving": "بيئة آمنة",
+    "Uw planning, verlof, uren en documenten": "جدولك وإجازاتك وساعاتك ومستنداتك",
+    "Bekijk mijn weekplanning": "عرض جدولي الأسبوعي", "Verlof aanvragen": "طلب إجازة", "Volg de status van uw aanvraag": "تابع حالة طلبك",
+    "Controleer na goedkeuring door de werkgever": "راجع بعد موافقة صاحب العمل", "Loonstroken, contract en jaaropgaven": "قسائم الراتب والعقد والبيانات السنوية",
+    "Diensten, tijden en standplaatsen per week": "الورديات والأوقات ومواقع العمل حسب الأسبوع", "Vorige week": "الأسبوع السابق", "Volgende week": "الأسبوع التالي",
+    "Mijn bevestigde rooster": "جدولي المؤكد", "Geen dienst": "لا توجد وردية", "Goedgekeurd verlof": "إجازة معتمدة",
+    "Vraag verlof of niet-beschikbare dagen aan": "اطلب إجازة أو أيام عدم توفر", "Nieuwe aanvraag": "طلب جديد",
+    "Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.": "لا تذكر معلومات طبية. يكفي توضيح عملي قصير.",
+    "Type aanvraag": "نوع الطلب", "Toelichting": "توضيح", "Aanvraag indienen": "إرسال الطلب", "Mijn aanvragen": "طلباتي",
+    "Status en beslissing per periode": "الحالة والقرار لكل فترة", "Intrekken": "سحب الطلب", "Nog geen verlofaanvragen.": "لا توجد طلبات إجازة بعد.",
+    "In behandeling": "قيد المراجعة", "Afgewezen": "مرفوض", "Ingetrokken": "مسحوب",
+    "Mijn werk": "عملي", "Ontbreekt": "مفقود", "Concept": "مسودة", "Ter ondertekening": "بانتظار التوقيع", "Betwist": "متنازع عليه",
+    "Werkcontract": "عقد العمل", "Loonstrook": "قسيمة الراتب", "Jaaropgave": "البيان السنوي", "Werkvergunning / TWV": "تصريح العمل / TWV",
+    "Document werknemer": "مستند العامل", "Overig": "أخرى", "Tot en met": "حتى", "Geen medische gegevens vastleggen.": "لا تسجل معلومات طبية.",
+    "Uw verlofaanvraag is ingediend.": "تم إرسال طلب الإجازة.", "Uw aanvraag is ingetrokken.": "تم سحب طلبك.",
+})
+
+UK.update({
+    "Weekplanning": "Тижневий графік", "Verlof": "Відпустка", "Uren accorderen": "Підтвердити години", "Beveiligde omgeving": "Захищене середовище",
+    "Uw planning, verlof, uren en documenten": "Ваш графік, відпустка, години та документи",
+    "Bekijk mijn weekplanning": "Переглянути мій тижневий графік", "Verlof aanvragen": "Подати запит на відпустку", "Volg de status van uw aanvraag": "Відстежуйте статус свого запиту",
+    "Controleer na goedkeuring door de werkgever": "Перевірте після схвалення роботодавцем", "Loonstroken, contract en jaaropgaven": "Розрахункові листи, контракт і річні довідки",
+    "Diensten, tijden en standplaatsen per week": "Зміни, час і місця роботи за тиждень", "Vorige week": "Попередній тиждень", "Volgende week": "Наступний тиждень",
+    "Mijn bevestigde rooster": "Мій підтверджений графік", "Geen dienst": "Немає зміни", "Goedgekeurd verlof": "Схвалена відпустка",
+    "Vraag verlof of niet-beschikbare dagen aan": "Запитайте відпустку або недоступні дні", "Nieuwe aanvraag": "Новий запит",
+    "Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.": "Не вказуйте медичну інформацію. Достатньо короткого практичного пояснення.",
+    "Type aanvraag": "Тип запиту", "Toelichting": "Пояснення", "Aanvraag indienen": "Надіслати запит", "Mijn aanvragen": "Мої запити",
+    "Status en beslissing per periode": "Статус і рішення для кожного періоду", "Intrekken": "Відкликати", "Nog geen verlofaanvragen.": "Запитів на відпустку ще немає.",
+    "In behandeling": "На розгляді", "Afgewezen": "Відхилено", "Ingetrokken": "Відкликано",
+    "Mijn werk": "Моя робота", "Ontbreekt": "Відсутній", "Concept": "Чернетка", "Ter ondertekening": "Очікує підпису", "Betwist": "Оскаржено",
+    "Werkcontract": "Трудовий договір", "Loonstrook": "Розрахунковий лист", "Jaaropgave": "Річна довідка", "Werkvergunning / TWV": "Дозвіл на роботу / TWV",
+    "Document werknemer": "Документ працівника", "Overig": "Інше", "Tot en met": "До", "Geen medische gegevens vastleggen.": "Не записуйте медичну інформацію.",
+    "Uw verlofaanvraag is ingediend.": "Ваш запит на відпустку надіслано.", "Uw aanvraag is ingetrokken.": "Ваш запит відкликано.",
+})
+
+SO.update({
+    "Weekplanning": "Jadwalka toddobaadka", "Verlof": "Fasax", "Uren accorderen": "Ansixi saacadaha", "Beveiligde omgeving": "Deegaan ammaan ah",
+    "Uw planning, verlof, uren en documenten": "Jadwalkaaga, fasaxaaga, saacadahaaga iyo dukumentiyadaada",
+    "Bekijk mijn weekplanning": "Eeg jadwalkayga toddobaadka", "Verlof aanvragen": "Codso fasax", "Volg de status van uw aanvraag": "La soco xaaladda codsigaaga",
+    "Controleer na goedkeuring door de werkgever": "Hubi ka dib marka loo-shaqeeyuhu ansixiyo", "Loonstroken, contract en jaaropgaven": "Warqadaha mushaharka, heshiiska iyo warbixinnada sannadlaha",
+    "Diensten, tijden en standplaatsen per week": "Shaqooyinka, waqtiyada iyo goobaha shaqada toddobaad kasta", "Vorige week": "Toddobaadkii hore", "Volgende week": "Toddobaadka xiga",
+    "Mijn bevestigde rooster": "Jadwalkayga la xaqiijiyay", "Geen dienst": "Shaqo ma jirto", "Goedgekeurd verlof": "Fasax la ansixiyay",
+    "Vraag verlof of niet-beschikbare dagen aan": "Codso fasax ama maalmo aadan diyaar ahayn", "Nieuwe aanvraag": "Codsi cusub",
+    "Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.": "Ha sheegin xog caafimaad. Sharaxaad kooban oo wax ku ool ah ayaa ku filan.",
+    "Type aanvraag": "Nooca codsiga", "Toelichting": "Sharaxaad", "Aanvraag indienen": "Gudbi codsiga", "Mijn aanvragen": "Codsiyadayda",
+    "Status en beslissing per periode": "Xaaladda iyo go'aanka muddada kasta", "Intrekken": "Ka noqo", "Nog geen verlofaanvragen.": "Weli ma jiraan codsiyo fasax.",
+    "In behandeling": "Dib-u-eegis ku jira", "Afgewezen": "La diiday", "Ingetrokken": "Laga noqday",
+    "Mijn werk": "Shaqadayda", "Ontbreekt": "Maqan", "Concept": "Qabyo", "Ter ondertekening": "Saxiix sugaya", "Betwist": "La isku khilaafay",
+    "Werkcontract": "Heshiiska shaqada", "Loonstrook": "Warqadda mushaharka", "Jaaropgave": "Warbixinta sannadlaha", "Werkvergunning / TWV": "Oggolaanshaha shaqada / TWV",
+    "Document werknemer": "Dukumentiga shaqaalaha", "Overig": "Kale", "Tot en met": "Ilaa", "Geen medische gegevens vastleggen.": "Ha diiwaangelin xog caafimaad.",
+    "Uw verlofaanvraag is ingediend.": "Codsigaaga fasaxa waa la gudbiyay.", "Uw aanvraag is ingetrokken.": "Codsigaaga waa laga noqday.",
+})
+
+FA.update({
+    "Weekplanning": "برنامه هفتگی", "Verlof": "مرخصی", "Uren accorderen": "تأیید ساعات", "Beveiligde omgeving": "محیط امن",
+    "Uw planning, verlof, uren en documenten": "برنامه، مرخصی، ساعات و مدارک شما",
+    "Bekijk mijn weekplanning": "مشاهده برنامه هفتگی من", "Verlof aanvragen": "درخواست مرخصی", "Volg de status van uw aanvraag": "وضعیت درخواست خود را پیگیری کنید",
+    "Controleer na goedkeuring door de werkgever": "پس از تأیید کارفرما بررسی کنید", "Loonstroken, contract en jaaropgaven": "فیش‌های حقوقی، قرارداد و گزارش‌های سالانه",
+    "Diensten, tijden en standplaatsen per week": "شیفت‌ها، زمان‌ها و محل‌های کار در هر هفته", "Vorige week": "هفته قبل", "Volgende week": "هفته بعد",
+    "Mijn bevestigde rooster": "برنامه تأییدشده من", "Geen dienst": "شیفتی نیست", "Goedgekeurd verlof": "مرخصی تأییدشده",
+    "Vraag verlof of niet-beschikbare dagen aan": "درخواست مرخصی یا روزهای عدم دسترسی", "Nieuwe aanvraag": "درخواست جدید",
+    "Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.": "اطلاعات پزشکی وارد نکنید. یک توضیح کوتاه و عملی کافی است.",
+    "Type aanvraag": "نوع درخواست", "Toelichting": "توضیح", "Aanvraag indienen": "ارسال درخواست", "Mijn aanvragen": "درخواست‌های من",
+    "Status en beslissing per periode": "وضعیت و تصمیم برای هر دوره", "Intrekken": "پس گرفتن", "Nog geen verlofaanvragen.": "هنوز درخواست مرخصی وجود ندارد.",
+    "In behandeling": "در حال بررسی", "Afgewezen": "ردشده", "Ingetrokken": "پس‌گرفته‌شده",
+    "Mijn werk": "کار من", "Ontbreekt": "موجود نیست", "Concept": "پیش‌نویس", "Ter ondertekening": "در انتظار امضا", "Betwist": "مورد اعتراض",
+    "Werkcontract": "قرارداد کار", "Loonstrook": "فیش حقوقی", "Jaaropgave": "گزارش سالانه", "Werkvergunning / TWV": "مجوز کار / TWV",
+    "Document werknemer": "مدرک کارمند", "Overig": "سایر", "Tot en met": "تا", "Geen medische gegevens vastleggen.": "اطلاعات پزشکی ثبت نکنید.",
+    "Uw verlofaanvraag is ingediend.": "درخواست مرخصی شما ارسال شد.", "Uw aanvraag is ingetrokken.": "درخواست شما پس گرفته شد.",
+})
+
+
+EN.update({
+    "Maandag": "Monday", "Dinsdag": "Tuesday", "Woensdag": "Wednesday", "Donderdag": "Thursday",
+    "Vrijdag": "Friday", "Zaterdag": "Saturday", "Zondag": "Sunday", "minuten pauze": "minutes break",
+    "tot en met": "through", "uur": "hours", "Goedgekeurd door werkgever": "Approved by employer", "Menu sluiten": "Close menu",
+})
+AR.update({
+    "Maandag": "الاثنين", "Dinsdag": "الثلاثاء", "Woensdag": "الأربعاء", "Donderdag": "الخميس",
+    "Vrijdag": "الجمعة", "Zaterdag": "السبت", "Zondag": "الأحد", "minuten pauze": "دقائق استراحة",
+    "tot en met": "حتى", "uur": "ساعة", "Goedgekeurd door werkgever": "وافق عليها صاحب العمل", "Menu sluiten": "إغلاق القائمة",
+})
+UK.update({
+    "Maandag": "Понеділок", "Dinsdag": "Вівторок", "Woensdag": "Середа", "Donderdag": "Четвер",
+    "Vrijdag": "П’ятниця", "Zaterdag": "Субота", "Zondag": "Неділя", "minuten pauze": "хвилин перерви",
+    "tot en met": "до", "uur": "годин", "Goedgekeurd door werkgever": "Схвалено роботодавцем", "Menu sluiten": "Закрити меню",
+})
+SO.update({
+    "Maandag": "Isniin", "Dinsdag": "Talaado", "Woensdag": "Arbaco", "Donderdag": "Khamiis",
+    "Vrijdag": "Jimco", "Zaterdag": "Sabti", "Zondag": "Axad", "minuten pauze": "daqiiqo nasasho",
+    "tot en met": "ilaa", "uur": "saacadood", "Goedgekeurd door werkgever": "Loo-shaqeeyuhu wuu ansixiyay", "Menu sluiten": "Xir liiska",
+})
+FA.update({
+    "Maandag": "دوشنبه", "Dinsdag": "سه‌شنبه", "Woensdag": "چهارشنبه", "Donderdag": "پنجشنبه",
+    "Vrijdag": "جمعه", "Zaterdag": "شنبه", "Zondag": "یکشنبه", "minuten pauze": "دقیقه استراحت",
+    "tot en met": "تا", "uur": "ساعت", "Goedgekeurd door werkgever": "تأییدشده توسط کارفرما", "Menu sluiten": "بستن منو",
+})
+
+
 CATALOGUES = {"en": EN, "ar": AR, "uk": UK, "so": SO, "fa": FA}
 
 

@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -23,19 +23,26 @@ from .decorators import role_required
 from .forms import (
     AbsenceForm,
     AvailabilityForm,
+    CandidateDocumentForm,
+    CRMInteractionForm,
     DocumentForm,
     EmployeeDocumentForm,
     EmployeeProfileForm,
     EmployerHoursApprovalForm,
     InvitationAcceptForm,
     InvitationForm,
+    LeaveDecisionForm,
+    LeaveRequestForm,
     LoginForm,
     OrganizationForm,
+    OrganizationBranchForm,
+    OrganizationContactForm,
     OTPForm,
     PayrollExportForm,
     PlacementForm,
     ShiftForm,
     StaffRequestForm,
+    StaffRequestManagementForm,
     TimeEntryCorrectionForm,
 )
 from .models import (
@@ -43,10 +50,14 @@ from .models import (
     AccountInvitation,
     AuditLog,
     Availability,
+    CRMInteraction,
     Document,
     DocumentSignature,
     EmployeeProfile,
+    LeaveRequest,
     Organization,
+    OrganizationBranch,
+    OrganizationContact,
     PayrollExport,
     Placement,
     RecoveryCode,
@@ -245,6 +256,8 @@ def accept_invitation(request, token):
 def dashboard(request):
     if request.user.role == User.Role.ADMIN:
         return redirect("admin_dashboard")
+    if request.user.role == User.Role.INTERCEDENT:
+        return redirect("intercedent_dashboard")
     if request.user.role == User.Role.EMPLOYER:
         return redirect("employer_dashboard")
     return redirect("employee_dashboard")
@@ -252,6 +265,7 @@ def dashboard(request):
 
 @role_required(User.Role.ADMIN)
 def admin_dashboard(request):
+    today = timezone.localdate()
     context = {
         "active_workers": Placement.objects.filter(status=Placement.Status.ACTIVE).values("employee").distinct().count(),
         "organizations": Organization.objects.filter(status=Organization.Status.ACTIVE).count(),
@@ -259,8 +273,34 @@ def admin_dashboard(request):
         "pending_hours": TimeEntry.objects.filter(Q(employer_approval=TimeEntry.Approval.PENDING) | Q(employee_approval=TimeEntry.Approval.PENDING)).count(),
         "recent_requests": StaffRequest.objects.select_related("organization")[:6],
         "upcoming_shifts": Shift.objects.select_related("placement__employee__user", "placement__organization").filter(starts_at__gte=timezone.now())[:8],
+        "compliance_attention": EmployeeProfile.objects.filter(
+            Q(compliance_checked=False)
+            | Q(work_authorization_status="")
+            | Q(work_authorization_expires_at__lte=today + timedelta(days=30))
+        ).distinct().count(),
+        "pending_leave": LeaveRequest.objects.filter(status=LeaveRequest.Status.PENDING).count(),
     }
     return render(request, "admin_portal/dashboard.html", context)
+
+
+@role_required(User.Role.ADMIN)
+def admin_compliance(request):
+    today = timezone.localdate()
+    profiles = (
+        EmployeeProfile.objects.select_related("user")
+        .prefetch_related("documents")
+        .order_by("work_authorization_expires_at", "user__last_name")
+    )
+    return render(
+        request,
+        "admin_portal/compliance.html",
+        {
+            "profiles": profiles,
+            "today": today,
+            "warning_date": today + timedelta(days=30),
+            "pending_leave": LeaveRequest.objects.select_related("employee__user").filter(status=LeaveRequest.Status.PENDING),
+        },
+    )
 
 
 @role_required(User.Role.ADMIN)
@@ -345,6 +385,265 @@ def account_reset_2fa(request, pk):
     return redirect("invitations")
 
 
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_dashboard(request):
+    today = timezone.localdate()
+    context = {
+        "new_candidates": EmployeeProfile.objects.filter(status__in=[EmployeeProfile.Status.NEW, EmployeeProfile.Status.INTAKE]).count(),
+        "available_candidates": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.AVAILABLE).count(),
+        "open_vacancies": StaffRequest.objects.filter(status__in=[StaffRequest.Status.OPEN, StaffRequest.Status.MATCHING]).count(),
+        "active_customers": Organization.objects.filter(crm_stage=Organization.CRMStage.CUSTOMER).count(),
+        "pending_leave": LeaveRequest.objects.filter(status=LeaveRequest.Status.PENDING).count(),
+        "follow_ups": CRMInteraction.objects.select_related("organization", "employee__user").filter(follow_up_at__date__lte=today).order_by("follow_up_at")[:8],
+        "recent_candidates": EmployeeProfile.objects.select_related("user").order_by("-updated_at")[:8],
+    }
+    return render(request, "intercedent_portal/dashboard.html", context)
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidates(request):
+    profiles = EmployeeProfile.objects.select_related("user")
+    status = request.GET.get("status", "")
+    query = request.GET.get("q", "").strip()
+    if status in EmployeeProfile.Status.values:
+        profiles = profiles.filter(status=status)
+    if query:
+        profiles = profiles.filter(
+            Q(user__first_name__icontains=query)
+            | Q(user__last_name__icontains=query)
+            | Q(user__email__icontains=query)
+            | Q(payroll_employee_number__icontains=query)
+            | Q(city__icontains=query)
+            | Q(desired_sector__icontains=query)
+        )
+    return render(
+        request,
+        "intercedent_portal/candidates.html",
+        {"profiles": profiles, "statuses": EmployeeProfile.Status.choices, "selected_status": status, "query": query},
+    )
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidate_detail(request, pk):
+    profile = get_object_or_404(EmployeeProfile.objects.select_related("user"), pk=pk)
+    allowed_visibility = [Document.Visibility.STAFF]
+    if request.user.role == User.Role.ADMIN:
+        allowed_visibility.append(Document.Visibility.ADMIN)
+    documents = profile.documents.filter(visibility__in=allowed_visibility).select_related("uploaded_by")
+    audit(request, "candidate.viewed", profile, {"sensitive_summary": True})
+    return render(
+        request,
+        "intercedent_portal/candidate_detail.html",
+        {
+            "profile": profile,
+            "documents": documents,
+            "interactions": profile.interactions.select_related("created_by")[:30],
+            "placements": profile.placements.select_related("organization", "staff_request"),
+            "document_form": CandidateDocumentForm(prefix="document"),
+            "interaction_form": CRMInteractionForm(prefix="interaction"),
+            "pipeline": EmployeeProfile.Status.choices,
+        },
+    )
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidate_edit(request, pk):
+    profile = get_object_or_404(EmployeeProfile.objects.select_related("user"), pk=pk)
+    previous_status = profile.status
+    form = EmployeeProfileForm(request.POST or None, instance=profile)
+    if request.method == "POST" and form.is_valid():
+        profile = form.save()
+        audit(request, "candidate.updated", profile, {"status_from": previous_status, "status_to": profile.status})
+        messages.success(request, "Kandidatenprofiel en ATS-status opgeslagen.")
+        return redirect("intercedent_candidate_detail", pk=profile.pk)
+    return render(request, "shared/form_page.html", {"form": form, "title": f"Kandidaat · {profile.user.display_name}", "back_url": reverse("intercedent_candidate_detail", args=[profile.pk]), "privacy_context": True})
+
+
+@require_POST
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidate_document(request, pk):
+    profile = get_object_or_404(EmployeeProfile, pk=pk)
+    form = CandidateDocumentForm(request.POST, request.FILES, prefix="document")
+    if form.is_valid():
+        document = form.save(commit=False)
+        document.employee = profile
+        document.visibility = Document.Visibility.STAFF
+        document.uploaded_by = request.user
+        document.sha256 = sha256_file(document.file)
+        document.save()
+        audit(request, "candidate.document.uploaded", document, {"category": document.category})
+        messages.success(request, "Document intern en afgeschermd opgeslagen.")
+    else:
+        messages.error(request, "Het document kon niet worden opgeslagen. Controleer type en bestandsgrootte.")
+    return redirect("intercedent_candidate_detail", pk=profile.pk)
+
+
+@require_POST
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidate_interaction(request, pk):
+    profile = get_object_or_404(EmployeeProfile, pk=pk)
+    form = CRMInteractionForm(request.POST, prefix="interaction")
+    if form.is_valid():
+        interaction = form.save(commit=False)
+        interaction.employee = profile
+        interaction.created_by = request.user
+        interaction.save()
+        audit(request, "candidate.crm.created", interaction)
+        messages.success(request, "Contactmoment toegevoegd.")
+    else:
+        messages.error(request, "Contactmoment is niet opgeslagen; controleer de velden.")
+    return redirect("intercedent_candidate_detail", pk=profile.pk)
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_customers(request):
+    customers = Organization.objects.select_related("assigned_intercedent").annotate(
+        contact_count=Count("contacts", distinct=True), branch_count=Count("branches", distinct=True)
+    )
+    return render(request, "intercedent_portal/customers.html", {"customers": customers})
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_customer_form(request, pk=None):
+    instance = get_object_or_404(Organization, pk=pk) if pk else None
+    form = OrganizationForm(request.POST or None, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        customer = form.save()
+        audit(request, "customer.updated" if instance else "customer.created", customer, {"crm_stage": customer.crm_stage})
+        messages.success(request, "Klant en CRM-fase opgeslagen.")
+        return redirect("intercedent_customer_detail", pk=customer.pk)
+    return render(request, "shared/form_page.html", {"form": form, "title": "Klant wijzigen" if instance else "Klant toevoegen", "back_url": reverse("intercedent_customers")})
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_customer_detail(request, pk):
+    customer = get_object_or_404(Organization, pk=pk)
+    contact_form = OrganizationContactForm(prefix="contact")
+    branch_form = OrganizationBranchForm(prefix="branch")
+    interaction_form = CRMInteractionForm(prefix="interaction")
+    if request.method == "POST":
+        form_type = request.POST.get("form_type")
+        if form_type == "contact":
+            contact_form = OrganizationContactForm(request.POST, prefix="contact")
+            if contact_form.is_valid():
+                contact = contact_form.save(commit=False)
+                contact.organization = customer
+                if contact.is_primary:
+                    customer.contacts.update(is_primary=False)
+                contact.save()
+                audit(request, "customer.contact.created", contact)
+                messages.success(request, "Contactpersoon toegevoegd.")
+                return redirect("intercedent_customer_detail", pk=customer.pk)
+        elif form_type == "branch":
+            branch_form = OrganizationBranchForm(request.POST, prefix="branch")
+            if branch_form.is_valid():
+                branch = branch_form.save(commit=False)
+                branch.organization = customer
+                branch.save()
+                audit(request, "customer.branch.created", branch)
+                messages.success(request, "Vestiging toegevoegd.")
+                return redirect("intercedent_customer_detail", pk=customer.pk)
+        elif form_type == "interaction":
+            interaction_form = CRMInteractionForm(request.POST, prefix="interaction")
+            if interaction_form.is_valid():
+                interaction = interaction_form.save(commit=False)
+                interaction.organization = customer
+                interaction.created_by = request.user
+                interaction.save()
+                audit(request, "customer.crm.created", interaction)
+                messages.success(request, "Contactmoment toegevoegd.")
+                return redirect("intercedent_customer_detail", pk=customer.pk)
+        messages.error(request, "De invoer kon niet worden opgeslagen; controleer de gemarkeerde velden.")
+    return render(
+        request,
+        "intercedent_portal/customer_detail.html",
+        {
+            "customer": customer,
+            "contact_form": contact_form,
+            "branch_form": branch_form,
+            "interaction_form": interaction_form,
+            "interactions": customer.interactions.select_related("created_by")[:30],
+        },
+    )
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_vacancies(request):
+    vacancies = StaffRequest.objects.select_related("organization", "created_by").prefetch_related("placements")
+    return render(request, "intercedent_portal/vacancies.html", {"vacancies": vacancies})
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_vacancy_form(request, pk=None):
+    instance = get_object_or_404(StaffRequest, pk=pk) if pk else None
+    form = StaffRequestManagementForm(request.POST or None, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        vacancy = form.save(commit=False)
+        if not vacancy.created_by_id:
+            vacancy.created_by = request.user
+        vacancy.save()
+        audit(request, "vacancy.updated" if instance else "vacancy.created", vacancy, {"status": vacancy.status})
+        messages.success(request, "Vacature opgeslagen.")
+        return redirect("intercedent_vacancies")
+    return render(request, "shared/form_page.html", {"form": form, "title": "Vacature wijzigen" if instance else "Vacature toevoegen", "back_url": reverse("intercedent_vacancies")})
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_matching(request):
+    initial = {}
+    vacancy_id = request.GET.get("vacature")
+    if vacancy_id:
+        vacancy = get_object_or_404(StaffRequest, pk=vacancy_id)
+        initial = {
+            "staff_request": vacancy,
+            "organization": vacancy.organization,
+            "job_title": vacancy.job_title,
+            "work_location": vacancy.location,
+            "start_date": vacancy.start_date,
+        }
+    form = PlacementForm(request.POST or None, initial=initial)
+    form.fields["employee"].queryset = EmployeeProfile.objects.filter(
+        status__in=[EmployeeProfile.Status.WORK_AUTHORIZED, EmployeeProfile.Status.AVAILABLE, EmployeeProfile.Status.PROPOSED, EmployeeProfile.Status.PLACED]
+    ).select_related("user")
+    if request.method == "POST" and form.is_valid():
+        placement = form.save()
+        if placement.status == Placement.Status.ACTIVE:
+            placement.employee.status = EmployeeProfile.Status.ACTIVE
+        elif placement.status in {Placement.Status.PROPOSED, Placement.Status.APPROVED}:
+            placement.employee.status = EmployeeProfile.Status.PROPOSED if placement.status == Placement.Status.PROPOSED else EmployeeProfile.Status.PLACED
+        placement.employee.save(update_fields=["status", "updated_at"])
+        if placement.staff_request and placement.staff_request.status == StaffRequest.Status.OPEN:
+            placement.staff_request.status = StaffRequest.Status.MATCHING
+            placement.staff_request.save(update_fields=["status", "updated_at"])
+        audit(request, "matching.placement.created", placement, {"status": placement.status})
+        messages.success(request, "Match en plaatsingsstatus opgeslagen.")
+        return redirect("intercedent_matching")
+    placements = Placement.objects.select_related("employee__user", "organization", "staff_request")[:100]
+    return render(request, "intercedent_portal/matching.html", {"form": form, "placements": placements})
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def leave_requests_review(request):
+    requests_qs = LeaveRequest.objects.select_related("employee__user", "reviewed_by")
+    return render(request, "intercedent_portal/leave_requests.html", {"leave_requests": requests_qs})
+
+
+@require_POST
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def leave_request_decision(request, pk):
+    item = get_object_or_404(LeaveRequest, pk=pk, status=LeaveRequest.Status.PENDING)
+    form = LeaveDecisionForm(request.POST)
+    if form.is_valid():
+        item.status = form.cleaned_data["decision"]
+        item.decision_note = form.cleaned_data["decision_note"]
+        item.reviewed_by = request.user
+        item.reviewed_at = timezone.now()
+        item.save()
+        audit(request, "leave.decided", item, {"decision": item.status})
+        messages.success(request, "Verlofaanvraag beoordeeld.")
+    return redirect("leave_requests_review")
+
+
 @role_required(User.Role.ADMIN)
 def admin_requests(request):
     requests_qs = StaffRequest.objects.select_related("organization", "created_by").prefetch_related("placements")
@@ -364,7 +663,7 @@ def placement_form(request, request_pk=None, pk=None):
     if request.method == "POST" and form.is_valid():
         placement = form.save()
         if placement.status == Placement.Status.ACTIVE:
-            placement.employee.status = EmployeeProfile.Status.PLACED
+            placement.employee.status = EmployeeProfile.Status.ACTIVE
             placement.employee.save(update_fields=["status", "updated_at"])
         if placement.staff_request:
             active_matches = placement.staff_request.placements.filter(status=Placement.Status.ACTIVE).count()
@@ -383,6 +682,43 @@ def _planning_queryset(user):
     elif user.role == User.Role.EMPLOYEE:
         qs = qs.filter(placement__employee__user=user)
     return qs
+
+
+def _selected_week(request):
+    raw = request.GET.get("week", "")
+    try:
+        selected = date.fromisoformat(raw)
+    except ValueError:
+        selected = timezone.localdate()
+    monday = selected - timedelta(days=selected.weekday())
+    return monday
+
+
+def _week_context(request, shifts, leave_requests=None):
+    monday = _selected_week(request)
+    sunday = monday + timedelta(days=6)
+    shifts = list(shifts.filter(starts_at__date__range=(monday, sunday)).order_by("starts_at"))
+    leave_requests = list(leave_requests or [])
+    days = []
+    weekday_labels = ("Maandag", "Dinsdag", "Woensdag", "Donderdag", "Vrijdag", "Zaterdag", "Zondag")
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        days.append(
+            {
+                "date": day,
+                "label": weekday_labels[offset],
+                "shifts": [shift for shift in shifts if timezone.localtime(shift.starts_at).date() == day],
+                "leave": [item for item in leave_requests if item.start_date <= day <= item.end_date],
+            }
+        )
+    return {
+        "week_days": days,
+        "today": timezone.localdate(),
+        "week_start": monday,
+        "week_end": sunday,
+        "previous_week": (monday - timedelta(days=7)).isoformat(),
+        "next_week": (monday + timedelta(days=7)).isoformat(),
+    }
 
 
 @role_required(User.Role.ADMIN)
@@ -549,7 +885,14 @@ def employer_planning(request):
         audit(request, "shift.created", shift)
         messages.success(request, "Dienst toegevoegd aan de planning.")
         return redirect("employer_planning")
-    return render(request, "employer_portal/planning.html", {"form": form, "shifts": _planning_queryset(request.user)})
+    leave = LeaveRequest.objects.select_related("employee__user").filter(
+        employee__placements__organization=request.user.organization,
+        employee__placements__status=Placement.Status.ACTIVE,
+        status=LeaveRequest.Status.APPROVED,
+    ).distinct()
+    context = {"form": form}
+    context.update(_week_context(request, _planning_queryset(request.user), leave))
+    return render(request, "employer_portal/planning.html", context)
 
 
 @role_required(User.Role.EMPLOYER)
@@ -621,7 +964,10 @@ def employee_dashboard(request):
 
 @role_required(User.Role.EMPLOYEE)
 def employee_schedule(request):
-    return render(request, "employee_portal/schedule.html", {"shifts": _planning_queryset(request.user)})
+    profile = get_object_or_404(EmployeeProfile, user=request.user)
+    leave = profile.leave_requests.filter(status=LeaveRequest.Status.APPROVED)
+    context = _week_context(request, _planning_queryset(request.user), leave)
+    return render(request, "employee_portal/schedule.html", context)
 
 
 @role_required(User.Role.EMPLOYEE)
@@ -683,13 +1029,45 @@ def employee_availability(request):
 
 
 @role_required(User.Role.EMPLOYEE)
+def employee_leave(request):
+    profile = get_object_or_404(EmployeeProfile, user=request.user)
+    form = LeaveRequestForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        item = form.save(commit=False)
+        item.employee = profile
+        overlaps = profile.leave_requests.exclude(status__in=[LeaveRequest.Status.REJECTED, LeaveRequest.Status.CANCELLED]).filter(
+            start_date__lte=item.end_date,
+            end_date__gte=item.start_date,
+        )
+        if overlaps.exists():
+            form.add_error(None, "Er bestaat al een aanvraag die geheel of gedeeltelijk over deze periode loopt.")
+        else:
+            item.save()
+            audit(request, "leave.requested", item)
+            messages.success(request, "Uw verlofaanvraag is ingediend.")
+            return redirect("employee_leave")
+    return render(request, "employee_portal/leave.html", {"form": form, "leave_requests": profile.leave_requests.select_related("reviewed_by")})
+
+
+@require_POST
+@role_required(User.Role.EMPLOYEE)
+def employee_leave_cancel(request, pk):
+    item = get_object_or_404(LeaveRequest, pk=pk, employee__user=request.user, status=LeaveRequest.Status.PENDING)
+    item.status = LeaveRequest.Status.CANCELLED
+    item.save(update_fields=["status", "updated_at"])
+    audit(request, "leave.cancelled", item)
+    messages.success(request, "Uw aanvraag is ingetrokken.")
+    return redirect("employee_leave")
+
+
+@role_required(User.Role.EMPLOYEE)
 def employee_documents(request):
     profile = get_object_or_404(EmployeeProfile, user=request.user)
     form = EmployeeDocumentForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         document = form.save(commit=False)
         document.category = Document.Category.EMPLOYEE_UPLOAD
-        document.visibility = Document.Visibility.ADMIN
+        document.visibility = Document.Visibility.STAFF
         document.employee = profile
         document.uploaded_by = request.user
         document.sha256 = sha256_file(document.file)

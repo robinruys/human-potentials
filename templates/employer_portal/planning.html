@@ -1,12 +1,8 @@
 {% extends 'base.html' %}
-{% block title %}Planning{% endblock %}{% block page_title %}Planning{% endblock %}
-{% block page_subtitle %}Plan alleen werknemers met een actieve plaatsing{% endblock %}
+{% block title %}Weekplanning{% endblock %}{% block page_title %}Weekplanning{% endblock %}
+{% block page_subtitle %}Alle diensten en goedgekeurde afwezigheid in één weekoverzicht{% endblock %}
 {% block content %}
-<div class="split-layout">
-  <section class="panel form-panel"><h2>Dienst inplannen</h2><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Dienst toevoegen</button></div></form></section>
-  <section class="panel"><div class="panel-header"><div><h2>Uw planning</h2><p>Vanaf twee weken geleden</p></div></div><div class="compact-list">
-    {% for shift in shifts %}<div class="list-row"><div><strong>{{ shift.placement.employee.user.display_name }}</strong><p>{{ shift.starts_at|date:'D d M Y H:i' }}–{{ shift.ends_at|date:'H:i' }} · {{ shift.placement.work_location }}</p></div><div class="action-row"><span class="status">{{ shift.get_status_display }}</span><a class="button button-small" href="{% url 'shift_edit' shift.pk %}">Wijzigen</a></div></div>
-    {% empty %}<div class="empty">Nog geen diensten.</div>{% endfor %}
-  </div></section>
-</div>
+<div class="week-toolbar"><a class="button button-ghost" href="?week={{ previous_week }}">← Vorige week</a><div><strong>{{ week_start|date:'d-m' }} – {{ week_end|date:'d-m-Y' }}</strong><span>Weekrooster van uw flexwerkers</span></div><a class="button button-ghost" href="?week={{ next_week }}">Volgende week →</a></div>
+<section class="week-board employer-week">{% for day in week_days %}<article class="week-day"><header><span>{{ day.label }}</span><strong>{{ day.date|date:'d-m' }}</strong></header><div class="week-day-body">{% for item in day.leave %}<div class="leave-chip"><strong>{{ item.employee.user.display_name }}</strong><span>Goedgekeurd verlof</span></div>{% endfor %}{% for shift in day.shifts %}<div class="shift-card"><strong>{{ shift.starts_at|date:'H:i' }}–{{ shift.ends_at|date:'H:i' }}</strong><span>{{ shift.placement.employee.user.display_name }}</span><span>{{ shift.placement.job_title }}</span><small>{{ shift.placement.work_location }}</small><a href="{% url 'shift_edit' shift.pk %}">Wijzigen</a></div>{% empty %}{% if not day.leave %}<div class="week-empty">Geen diensten</div>{% endif %}{% endfor %}</div></article>{% endfor %}</section>
+<details class="panel schedule-create section-gap"><summary><span><strong>Nieuwe dienst inplannen</strong><small>Kies flexwerker, datum, tijd en pauze</small></span><span class="button button-primary">Dienst toevoegen</span></summary><div class="form-panel"><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Dienst inplannen</button></div></form></div></details>
 {% endblock %}

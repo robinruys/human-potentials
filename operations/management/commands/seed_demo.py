@@ -58,7 +58,7 @@ def simple_docx(title, paragraphs):
 
 
 class Command(BaseCommand):
-    help = "Maakt een veilige, herhaalbare demo voor de drie Human Potentials-portalen."
+    help = "Maakt een veilige, herhaalbare demo voor de vier Human Potentials-portalen."
 
     def _user(self, email, first_name, last_name, role, organization=None):
         user, _ = User.objects.get_or_create(
@@ -100,6 +100,7 @@ class Command(BaseCommand):
         return document
 
     def handle(self, *args, **options):
+        intercedent = self._user("intercedent@humanpotentials.nl", "Noor", "de Vries", User.Role.INTERCEDENT)
         organization, _ = Organization.objects.update_or_create(
             customer_code="VDM001",
             defaults={
@@ -112,8 +113,11 @@ class Command(BaseCommand):
                 "postal_code": "2132 WV",
                 "city": "Hoofddorp",
                 "status": Organization.Status.ACTIVE,
+                "crm_stage": Organization.CRMStage.CUSTOMER,
                 "contract_status": Organization.ContractStatus.SIGNED,
                 "default_multiplier": Decimal("2.30"),
+                "sectors": "Productie, verpakking, logistiek",
+                "assigned_intercedent": intercedent,
                 "payroll_customer_code": "VDM",
             },
         )
@@ -125,6 +129,10 @@ class Command(BaseCommand):
             user=employee_user,
             defaults={
                 "payroll_employee_number": "HP-00001",
+                "document_full_name": "Samira Hassan",
+                "nationality": "Syrisch",
+                "coa_location": "Hoofddorp",
+                "reachability": "Telefonisch en WhatsApp, overdag bereikbaar.",
                 "address": "Marktlaan 7",
                 "postal_code": "2132 DM",
                 "city": "Hoofddorp",
@@ -246,6 +254,7 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("Demo gereed."))
         self.stdout.write(f"Admin: admin@humanpotentials.nl / {DEMO_PASSWORD}")
+        self.stdout.write(f"Intercedent: intercedent@humanpotentials.nl / {DEMO_PASSWORD}")
         self.stdout.write(f"Werkgever: planner@vandermeerproductie.nl / {DEMO_PASSWORD}")
         self.stdout.write(f"Werknemer: samira@humanpotentials.nl / {DEMO_PASSWORD}")
         self.stdout.write("Bij de eerste login stelt elke gebruiker de verplichte 2FA in.")

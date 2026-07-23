@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Kandidatenbeheer{% endblock %}{% block page_title %}Kandidatenbeheer{% endblock %}
+{% block page_subtitle %}ATS-pijplijn van intake tot actieve plaatsing{% endblock %}
+{% block content %}
+<form class="filter-bar panel" method="get"><input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Zoek op naam, e-mail, nummer, woonplaats of sector"><select class="form-control" name="status"><option value="">Alle statussen</option>{% for code,label in statuses %}<option value="{{ code }}"{% if selected_status == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-primary" type="submit">Filteren</button></form>
+<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Kandidaat</th><th>Woonplaats</th><th>Mobiliteit</th><th>Profiel</th><th>ATS-status</th><th></th></tr></thead><tbody>
+{% for profile in profiles %}<tr><td><strong>{{ profile.user.display_name }}</strong><small>{{ profile.payroll_employee_number }} · {{ profile.user.email }}</small></td><td>{{ profile.city }}<small>{{ profile.coa_location|default:'COA-locatie niet ingevuld' }}</small></td><td>{{ profile.get_transport_display }}<small>max. {{ profile.travel_radius_minutes }} minuten</small></td><td>{{ profile.desired_sector }}<small>{{ profile.experience|truncatechars:80|default:'Ervaring nog niet ingevuld' }}</small></td><td><span class="status">{{ profile.get_status_display }}</span></td><td><a class="button button-small" href="{% url 'intercedent_candidate_detail' profile.pk %}">Open dossier</a></td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Geen kandidaten gevonden.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

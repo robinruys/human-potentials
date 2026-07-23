@@ -20,6 +20,12 @@ class UITranslationMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        portal_prefixes = ("/beheer/", "/intercedent/", "/werkgever/", "/werknemer/", "/portaal/", "/planning/")
+        is_portal_page = request.path.startswith(portal_prefixes)
+        request_role = getattr(getattr(request, "user", None), "role", None)
+        employee_portal = request.path.startswith("/werknemer/") or (
+            is_portal_page and request_role == "employee"
+        )
         if (
             settings.LANGUAGE_COOKIE_NAME not in request.COOKIES
             and getattr(request, "user", None)
@@ -29,12 +35,25 @@ class UITranslationMiddleware:
             translation.activate(request.user.preferred_language)
             request.LANGUAGE_CODE = request.user.preferred_language
 
+        # Internal and employer screens deliberately use one operational
+        # language. Activate Dutch before template rendering as well, so dates,
+        # form errors and choice labels cannot inherit an employee language
+        # cookie from a shared browser.
+        if is_portal_page and not employee_portal:
+            translation.activate(settings.LANGUAGE_CODE)
+            request.LANGUAGE_CODE = settings.LANGUAGE_CODE
+
         response = self.get_response(request)
         content_type = response.headers.get("Content-Type", "")
         if response.streaming or not content_type.startswith("text/html") or request.path.startswith("/django-admin/"):
             return response
 
         language = (translation.get_language() or settings.LANGUAGE_CODE).split("-")[0]
+        # Operational and compliance terminology remains Dutch for internal and
+        # employer roles. The multilingual portal is deliberately limited to
+        # employees, while the public site and account flow remain multilingual.
+        if is_portal_page and not employee_portal:
+            language = settings.LANGUAGE_CODE
         direction = "rtl" if language in {"ar", "fa"} else "ltr"
         html = response.content.decode(response.charset)
 
@@ -75,7 +94,8 @@ class UITranslationMiddleware:
         stylesheet = f'{settings.STATIC_URL}css/i18n.css'
         if "css/i18n.css" not in html:
             html = html.replace("</head>", f'<link rel="stylesheet" href="{stylesheet}"></head>', 1)
-        if "data-language-switch" not in html:
+        allow_floating_switch = not is_portal_page or employee_portal
+        if "data-language-switch" not in html and allow_floating_switch:
             switch = render_to_string(
                 "shared/language_switch.html",
                 {"language_switch_floating": True},

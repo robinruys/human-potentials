@@ -27,6 +27,14 @@ class Organization(TimeStampedModel):
         SIGNED = "signed", "Ondertekend"
         EXPIRED = "expired", "Verlopen"
 
+    class CRMStage(models.TextChoices):
+        LEAD = "lead", "Lead"
+        CONTACTED = "contacted", "Eerste contact"
+        QUALIFIED = "qualified", "Gekwalificeerd"
+        PROPOSAL = "proposal", "Voorstel uitgebracht"
+        CUSTOMER = "customer", "Klant"
+        DORMANT = "dormant", "Slapend"
+
     name = models.CharField(max_length=180)
     customer_code = models.CharField(max_length=40, unique=True)
     kvk_number = models.CharField(max_length=20, blank=True)
@@ -40,6 +48,16 @@ class Organization(TimeStampedModel):
     contract_status = models.CharField(max_length=20, choices=ContractStatus.choices, default=ContractStatus.DRAFT)
     default_multiplier = models.DecimalField(max_digits=4, decimal_places=2, default=Decimal("2.30"), validators=[MinValueValidator(Decimal("1.00")), MaxValueValidator(Decimal("9.99"))])
     payroll_customer_code = models.CharField(max_length=50, blank=True)
+    crm_stage = models.CharField(max_length=20, choices=CRMStage.choices, default=CRMStage.LEAD, db_index=True)
+    sectors = models.CharField(max_length=300, blank=True, help_text="Kommaggescheiden sectoren, bijvoorbeeld productie, logistiek.")
+    assigned_intercedent = models.ForeignKey(
+        "User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_organizations",
+        limit_choices_to={"role": "intercedent"},
+    )
     notes = models.TextField(blank=True)
 
     class Meta:
@@ -52,6 +70,7 @@ class Organization(TimeStampedModel):
 class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "admin", "Admin"
+        INTERCEDENT = "intercedent", "Intercedent"
         EMPLOYER = "employer", "Werkgever"
         EMPLOYEE = "employee", "Werknemer"
 
@@ -66,7 +85,7 @@ class User(AbstractUser):
             models.CheckConstraint(
                 condition=(
                     models.Q(role="employer", organization__isnull=False)
-                    | models.Q(role__in=["admin", "employee"], organization__isnull=True)
+                    | models.Q(role__in=["admin", "intercedent", "employee"], organization__isnull=True)
                 ),
                 name="user_role_organization_consistent",
             )
@@ -80,6 +99,41 @@ class User(AbstractUser):
     @property
     def display_name(self):
         return self.get_full_name() or self.username
+
+    @property
+    def is_internal_staff(self):
+        return self.is_superuser or self.role in {self.Role.ADMIN, self.Role.INTERCEDENT}
+
+
+class OrganizationContact(TimeStampedModel):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="contacts")
+    full_name = models.CharField(max_length=180)
+    job_title = models.CharField(max_length=120, blank=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    is_primary = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-is_primary", "full_name"]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.organization.name})"
+
+
+class OrganizationBranch(TimeStampedModel):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="branches")
+    name = models.CharField(max_length=160)
+    address = models.CharField(max_length=220)
+    postal_code = models.CharField(max_length=12, blank=True)
+    city = models.CharField(max_length=100)
+    notes = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["organization__name", "name"]
+
+    def __str__(self):
+        return f"{self.name} · {self.city}"
 
 
 class TwoFactorDevice(TimeStampedModel):
@@ -122,13 +176,27 @@ class EmployeeProfile(TimeStampedModel):
 
     class Status(models.TextChoices):
         NEW = "new", "Nieuw"
-        SCREENING = "screening", "Screening"
+        INTAKE = "intake", "Intake"
+        DOCUMENTS_COMPLETE = "documents_complete", "Documenten compleet"
+        WORK_AUTHORIZED = "work_authorized", "Werkgerechtigd"
         AVAILABLE = "available", "Beschikbaar"
+        PROPOSED = "proposed", "Voorgesteld"
         PLACED = "placed", "Geplaatst"
+        ACTIVE = "active", "Actief"
         INACTIVE = "inactive", "Inactief"
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="employee_profile")
     payroll_employee_number = models.CharField(max_length=50, unique=True)
+    document_full_name = models.CharField(max_length=220, blank=True, help_text="Volledige naam exact zoals op het identiteitsdocument.")
+    date_of_birth = models.DateField(null=True, blank=True)
+    nationality = models.CharField(max_length=100, blank=True)
+    bsn_encrypted = models.TextField(blank=True)
+    bsn_last4 = models.CharField(max_length=4, blank=True)
+    iban_encrypted = models.TextField(blank=True)
+    iban_last4 = models.CharField(max_length=4, blank=True)
+    asylum_application_date = models.DateField(null=True, blank=True)
+    coa_location = models.CharField(max_length=180, blank=True)
+    reachability = models.CharField(max_length=300, blank=True, help_text="Telefoon, voorkeurskanaal en praktische bereikbaarheid.")
     address = models.CharField(max_length=220, blank=True)
     postal_code = models.CharField(max_length=12, blank=True)
     city = models.CharField(max_length=100, default="Hoofddorp")
@@ -142,12 +210,37 @@ class EmployeeProfile(TimeStampedModel):
     compliance_checked = models.BooleanField(default=False)
     work_authorization_status = models.CharField(max_length=80, blank=True)
     work_authorization_expires_at = models.DateField(null=True, blank=True)
+    work_authorization_checked_at = models.DateField(null=True, blank=True)
+    privacy_notice_acknowledged_at = models.DateTimeField(null=True, blank=True)
+    retention_review_at = models.DateField(null=True, blank=True, help_text="Datum waarop noodzaak en bewaartermijn opnieuw worden beoordeeld.")
 
     class Meta:
         ordering = ["user__last_name", "user__first_name"]
 
     def __str__(self):
         return f"{self.user.display_name} ({self.payroll_employee_number})"
+
+    @property
+    def masked_bsn(self):
+        return f"*****{self.bsn_last4}" if self.bsn_last4 else "Niet vastgelegd"
+
+    @property
+    def masked_iban(self):
+        return f"**** {self.iban_last4}" if self.iban_last4 else "Niet vastgelegd"
+
+    def set_bsn(self, value):
+        from .security import encrypt_secret
+
+        normalized = "".join(ch for ch in (value or "") if ch.isdigit())
+        self.bsn_encrypted = encrypt_secret(normalized) if normalized else ""
+        self.bsn_last4 = normalized[-4:] if normalized else ""
+
+    def set_iban(self, value):
+        from .security import encrypt_secret
+
+        normalized = "".join((value or "").split()).upper()
+        self.iban_encrypted = encrypt_secret(normalized) if normalized else ""
+        self.iban_last4 = normalized[-4:] if normalized else ""
 
 
 class StaffRequest(TimeStampedModel):
@@ -310,6 +403,70 @@ class Availability(TimeStampedModel):
         constraints = [models.UniqueConstraint(fields=["employee", "date"], name="unique_employee_availability_date")]
 
 
+class LeaveRequest(TimeStampedModel):
+    class LeaveType(models.TextChoices):
+        VACATION = "vacation", "Verlof"
+        UNAVAILABLE = "unavailable", "Niet beschikbaar"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "In behandeling"
+        APPROVED = "approved", "Goedgekeurd"
+        REJECTED = "rejected", "Afgewezen"
+        CANCELLED = "cancelled", "Ingetrokken"
+
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, related_name="leave_requests")
+    leave_type = models.CharField(max_length=20, choices=LeaveType.choices, default=LeaveType.VACATION)
+    start_date = models.DateField(db_index=True)
+    end_date = models.DateField(db_index=True)
+    employee_note = models.CharField(max_length=300, blank=True, help_text="Geen medische gegevens vastleggen.")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="reviewed_leave_requests")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-start_date", "-created_at"]
+        constraints = [models.CheckConstraint(condition=models.Q(end_date__gte=models.F("start_date")), name="leave_end_on_or_after_start")]
+
+    def __str__(self):
+        return f"{self.employee.user.display_name}: {self.start_date}–{self.end_date}"
+
+
+class CRMInteraction(TimeStampedModel):
+    class Kind(models.TextChoices):
+        CALL = "call", "Telefoongesprek"
+        EMAIL = "email", "E-mail"
+        MEETING = "meeting", "Afspraak"
+        INTAKE = "intake", "Intake"
+        EVALUATION = "evaluation", "Evaluatie"
+        NOTE = "note", "Interne notitie"
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, null=True, blank=True, related_name="interactions")
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, null=True, blank=True, related_name="interactions")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    occurred_at = models.DateTimeField(default=timezone.now, db_index=True)
+    subject = models.CharField(max_length=180)
+    notes = models.TextField(blank=True)
+    follow_up_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="crm_interactions")
+
+    class Meta:
+        ordering = ["-occurred_at", "-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(organization__isnull=False, employee__isnull=True)
+                    | models.Q(organization__isnull=True, employee__isnull=False)
+                ),
+                name="crm_interaction_exactly_one_subject",
+            )
+        ]
+
+    def __str__(self):
+        subject = self.organization or self.employee
+        return f"{self.get_kind_display()} · {subject}"
+
+
 def document_upload_path(instance, filename):
     owner = instance.employee_id or instance.organization_id or "general"
     return f"documents/{instance.category}/{owner}/{timezone.now():%Y/%m}/{filename}"
@@ -322,11 +479,14 @@ class Document(TimeStampedModel):
         PAYSLIP = "payslip", "Loonstrook"
         ANNUAL_STATEMENT = "annual_statement", "Jaaropgave"
         WORK_AUTHORIZATION = "work_authorization", "Werkvergunning / TWV"
+        W_DOCUMENT_FRONT = "w_document_front", "W-/verblijfsdocument voorzijde"
+        W_DOCUMENT_BACK = "w_document_back", "W-/verblijfsdocument achterzijde"
         EMPLOYEE_UPLOAD = "employee_upload", "Document werknemer"
         OTHER = "other", "Overig"
 
     class Visibility(models.TextChoices):
         ADMIN = "admin", "Alleen admin"
+        STAFF = "staff", "Admin en intercedent"
         EMPLOYER = "employer", "Admin en werkgever"
         EMPLOYEE = "employee", "Admin en werknemer"
         BOTH = "both", "Admin, werkgever en werknemer"

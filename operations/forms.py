@@ -8,9 +8,13 @@ from .models import (
     AbsenceReport,
     AccountInvitation,
     Availability,
+    CRMInteraction,
     Document,
     EmployeeProfile,
+    LeaveRequest,
     Organization,
+    OrganizationBranch,
+    OrganizationContact,
     Placement,
     Shift,
     StaffRequest,
@@ -41,8 +45,19 @@ FIELD_LABELS = {
     "contract_status": "Contractstatus",
     "default_multiplier": "Tarieffactor",
     "payroll_customer_code": "Payroll-klantcode",
+    "crm_stage": "CRM-fase",
+    "sectors": "Sectoren",
+    "assigned_intercedent": "Verantwoordelijke intercedent",
     "notes": "Notities",
     "payroll_employee_number": "Payroll-werknemersnummer",
+    "document_full_name": "Volledige naam volgens document",
+    "date_of_birth": "Geboortedatum",
+    "nationality": "Nationaliteit",
+    "bsn": "BSN",
+    "iban": "Bankrekening (IBAN)",
+    "asylum_application_date": "Datum asielaanvraag/procedure",
+    "coa_location": "COA-locatie",
+    "reachability": "Bereikbaarheid",
     "transport": "Vervoer",
     "travel_radius_minutes": "Maximale reistijd in minuten",
     "desired_sector": "Gewenste sector",
@@ -52,6 +67,9 @@ FIELD_LABELS = {
     "compliance_checked": "Dossier gecontroleerd",
     "work_authorization_status": "Arbeidsgerechtigdheid",
     "work_authorization_expires_at": "Vervaldatum arbeidsgerechtigdheid",
+    "work_authorization_checked_at": "Datum controle arbeidsgerechtigdheid",
+    "privacy_notice_acknowledged_at": "Privacyinformatie bevestigd op",
+    "retention_review_at": "Herbeoordeling bewaartermijn",
     "job_title": "Functie",
     "sector": "Sector",
     "location": "Locatie",
@@ -92,6 +110,16 @@ FIELD_LABELS = {
     "expires_at": "Vervaldatum",
     "period_start": "Van",
     "period_end": "Tot en met",
+    "full_name": "Naam contactpersoon",
+    "is_primary": "Primair contact",
+    "active": "Actief",
+    "leave_type": "Type aanvraag",
+    "employee_note": "Toelichting",
+    "decision_note": "Toelichting beslissing",
+    "kind": "Contactsoort",
+    "occurred_at": "Contactmoment",
+    "subject": "Onderwerp",
+    "follow_up_at": "Opvolgen op",
 }
 
 
@@ -162,8 +190,20 @@ class InvitationAcceptForm(StyledFormMixin, SetPasswordForm):
 class OrganizationForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = Organization
-        fields = ["name", "customer_code", "kvk_number", "contact_name", "contact_email", "contact_phone", "address", "postal_code", "city", "status", "contract_status", "default_multiplier", "payroll_customer_code", "notes"]
+        fields = ["name", "customer_code", "kvk_number", "contact_name", "contact_email", "contact_phone", "address", "postal_code", "city", "status", "crm_stage", "contract_status", "default_multiplier", "sectors", "assigned_intercedent", "payroll_customer_code", "notes"]
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+
+
+class OrganizationContactForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = OrganizationContact
+        fields = ["full_name", "job_title", "email", "phone", "is_primary", "active"]
+
+
+class OrganizationBranchForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = OrganizationBranch
+        fields = ["name", "address", "postal_code", "city", "notes"]
 
 
 class EmployeeProfileForm(StyledFormMixin, forms.ModelForm):
@@ -171,15 +211,41 @@ class EmployeeProfileForm(StyledFormMixin, forms.ModelForm):
     last_name = forms.CharField(label="Achternaam")
     email = forms.EmailField(label="E-mailadres")
     phone = forms.CharField(label="Telefoonnummer", required=False)
+    bsn = forms.CharField(
+        label="BSN",
+        required=False,
+        max_length=11,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Alleen vastleggen als daarvoor een aantoonbare wettelijke noodzaak bestaat. Leeg laten behoudt de bestaande versleutelde waarde.",
+    )
+    iban = forms.CharField(
+        label="Bankrekening (IBAN)",
+        required=False,
+        max_length=34,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Uiterlijk vóór verloning. Leeg laten behoudt de bestaande versleutelde waarde.",
+    )
 
     class Meta:
         model = EmployeeProfile
-        fields = ["payroll_employee_number", "address", "postal_code", "city", "transport", "travel_radius_minutes", "desired_sector", "experience", "skills", "availability_notes", "status", "compliance_checked", "work_authorization_status", "work_authorization_expires_at"]
+        fields = [
+            "payroll_employee_number", "document_full_name", "date_of_birth", "nationality",
+            "asylum_application_date", "coa_location", "reachability", "address", "postal_code", "city",
+            "transport", "travel_radius_minutes", "desired_sector", "experience", "skills", "availability_notes",
+            "status", "compliance_checked", "work_authorization_status", "work_authorization_expires_at",
+            "work_authorization_checked_at", "privacy_notice_acknowledged_at", "retention_review_at",
+        ]
         widgets = {
             "experience": forms.Textarea(attrs={"rows": 3}),
             "skills": forms.Textarea(attrs={"rows": 2}),
             "availability_notes": forms.Textarea(attrs={"rows": 2}),
+            "reachability": forms.Textarea(attrs={"rows": 2}),
+            "date_of_birth": forms.DateInput(attrs={"type": "date"}),
+            "asylum_application_date": forms.DateInput(attrs={"type": "date"}),
             "work_authorization_expires_at": forms.DateInput(attrs={"type": "date"}),
+            "work_authorization_checked_at": forms.DateInput(attrs={"type": "date"}),
+            "privacy_notice_acknowledged_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "retention_review_at": forms.DateInput(attrs={"type": "date"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -200,6 +266,10 @@ class EmployeeProfileForm(StyledFormMixin, forms.ModelForm):
         user.phone = self.cleaned_data["phone"]
         if commit:
             user.save()
+            if self.cleaned_data.get("bsn"):
+                profile.set_bsn(self.cleaned_data["bsn"])
+            if self.cleaned_data.get("iban"):
+                profile.set_iban(self.cleaned_data["iban"])
             profile.save()
         return profile
 
@@ -209,11 +279,43 @@ class EmployeeProfileForm(StyledFormMixin, forms.ModelForm):
             raise ValidationError("Dit e-mailadres is al aan een ander account gekoppeld.")
         return email
 
+    def clean_bsn(self):
+        value = "".join(ch for ch in self.cleaned_data.get("bsn", "") if ch.isdigit())
+        if not value:
+            return ""
+        weights = [9, 8, 7, 6, 5, 4, 3, 2, -1]
+        if len(value) != 9 or sum(int(number) * weight for number, weight in zip(value, weights)) % 11:
+            raise ValidationError("Vul een geldig BSN van 9 cijfers in.")
+        return value
+
+    def clean_iban(self):
+        value = "".join(self.cleaned_data.get("iban", "").split()).upper()
+        if not value:
+            return ""
+        if len(value) < 15 or len(value) > 34 or not value[:2].isalpha() or not value[2:4].isdigit():
+            raise ValidationError("Vul een geldig IBAN in.")
+        rearranged = value[4:] + value[:4]
+        numeric = "".join(str(ord(ch) - 55) if ch.isalpha() else ch for ch in rearranged)
+        if not numeric.isdigit() or int(numeric) % 97 != 1:
+            raise ValidationError("Vul een geldig IBAN in.")
+        return value
+
 
 class StaffRequestForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = StaffRequest
         fields = ["job_title", "sector", "location", "people_count", "hours_per_week", "start_date", "required_language", "shift_description", "requirements"]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "shift_description": forms.Textarea(attrs={"rows": 3}),
+            "requirements": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class StaffRequestManagementForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = StaffRequest
+        fields = ["organization", "job_title", "sector", "location", "people_count", "hours_per_week", "start_date", "required_language", "shift_description", "requirements", "status"]
         widgets = {
             "start_date": forms.DateInput(attrs={"type": "date"}),
             "shift_description": forms.Textarea(attrs={"rows": 3}),
@@ -367,6 +469,65 @@ class DocumentForm(StyledFormMixin, forms.ModelForm):
 class EmployeeDocumentForm(DocumentForm):
     class Meta(DocumentForm.Meta):
         fields = ["title", "file"]
+
+
+class CandidateDocumentForm(DocumentForm):
+    class Meta(DocumentForm.Meta):
+        fields = ["title", "category", "file", "expires_at"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        allowed = {
+            Document.Category.W_DOCUMENT_FRONT,
+            Document.Category.W_DOCUMENT_BACK,
+            Document.Category.WORK_AUTHORIZATION,
+            Document.Category.EMPLOYEE_UPLOAD,
+            Document.Category.OTHER,
+        }
+        self.fields["category"].choices = [choice for choice in Document.Category.choices if choice[0] in allowed]
+
+
+class LeaveRequestForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = LeaveRequest
+        fields = ["leave_type", "start_date", "end_date", "employee_note"]
+        widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}),
+            "end_date": forms.DateInput(attrs={"type": "date"}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("start_date") and cleaned.get("end_date") and cleaned["end_date"] < cleaned["start_date"]:
+            self.add_error("end_date", "De einddatum ligt vóór de startdatum.")
+        return cleaned
+
+
+class LeaveDecisionForm(StyledFormMixin, forms.Form):
+    decision = forms.ChoiceField(
+        label="Beslissing",
+        choices=[
+            (LeaveRequest.Status.APPROVED, "Goedkeuren"),
+            (LeaveRequest.Status.REJECTED, "Afwijzen"),
+        ],
+    )
+    decision_note = forms.CharField(label="Toelichting beslissing", required=False, max_length=300, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class CRMInteractionForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = CRMInteraction
+        fields = ["kind", "occurred_at", "subject", "notes", "follow_up_at"]
+        widgets = {
+            "occurred_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "follow_up_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "notes": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["occurred_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+        self.fields["follow_up_at"].input_formats = ["%Y-%m-%dT%H:%M"]
 
 
 class PayrollExportForm(StyledFormMixin, forms.Form):

@@ -4,18 +4,22 @@ Werkend MVP voor de operationele uitvoering van Human Potentials: productieperso
 
 ## Wat werkt
 
-- drie strikt gescheiden rollen: admin, werkgever en werknemer;
+- vier strikt gescheiden rollen: admin, intercedent, werkgever en flexwerker;
 - accountuitnodigingen, sterke wachtwoorden, verplicht TOTP-2FA, herstelcodes en wachtwoordherstel;
-- opdrachtgevers, werknemersprofielen, personeelsaanvragen en plaatsingen;
-- planning, ziekteverzuim zonder medische gegevens en beschikbaarheid;
+- ATS-kandidatenbeheer met de volledige statuspijplijn, afgeschermde identiteitsvelden en dossiercontrole;
+- CRM voor opdrachtgevers en kandidaten, inclusief contactmomenten, opvolging, contactpersonen en vestigingen;
+- vacatures, personeelsaanvragen, matching en plaatsingen;
+- overzichtelijke weekplanning, verlof, ziekteverzuim zonder medische gegevens en beschikbaarheid;
 - urenworkflow: werkgever keurt eerst goed, werknemer accordeert daarna;
 - administratieve correctie vóór export, met nieuwe goedkeuring door beide partijen;
 - afgeschermde documenten, rolgebonden download en bewijsregistratie van ondertekening;
 - CSV- en Excel-export voor de payroller, waarna urenregels worden vergrendeld;
 - tariefberekening `uurloon × 2,30`;
 - auditlog van belangrijke toegang en wijzigingen.
-- taalkeuze voor Nederlands, Engels, Arabisch, Oekraïens, Somalisch en Farsi;
+- taalkeuze op de publieke website en in het flexwerkersportaal voor Nederlands, Engels, Arabisch, Oekraïens, Somalisch en Farsi;
 - automatische rechts-naar-links-weergave voor Arabisch en Farsi.
+- versleutelde opslag en gemaskeerde weergave van BSN en IBAN;
+- compliance-dashboard met documentverloop, ontbrekende controles en bewaartermijnreview.
 
 Het MVP is ontworpen voor circa 250 actieve werknemers en 50 opdrachtgevers. Productiehosting, malwarecontrole op uploads, aansluiting op de echte payroller en een gekwalificeerde e-signatureleverancier zijn bewust externe productiestappen.
 
@@ -32,11 +36,12 @@ python -m venv .venv
 
 Open daarna `http://127.0.0.1:8000`. Elk demoaccount stelt bij de eerste login zijn eigen 2FA in.
 
-De taal kan rechtsboven worden gekozen. De keuze wordt een jaar in de browser onthouden en voor ingelogde gebruikers ook bij het account opgeslagen. Namen, adressen, vrije tekst en geüploade documenten worden bewust niet automatisch vertaald.
+De taal kan op de publieke website en in het flexwerkersportaal rechtsboven worden gekozen. De keuze wordt een jaar in de browser onthouden en bij het flexwerkersaccount opgeslagen. Admin, intercedent en werkgever werken bewust in één Nederlandse operationele taal. Namen, adressen, vrije tekst en geüploade documenten worden niet automatisch vertaald.
 
 | Rol | Account | Demowachtwoord |
 |---|---|---|
 | Admin | `admin@humanpotentials.nl` | `Demo-Human-2026!` |
+| Intercedent | `intercedent@humanpotentials.nl` | `Demo-Human-2026!` |
 | Werkgever | `planner@vandermeerproductie.nl` | `Demo-Human-2026!` |
 | Werknemer | `samira@humanpotentials.nl` | `Demo-Human-2026!` |
 

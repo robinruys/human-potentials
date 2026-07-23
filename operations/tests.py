@@ -13,6 +13,7 @@ from django.utils import timezone
 from .models import (
     Document,
     EmployeeProfile,
+    LeaveRequest,
     Organization,
     Placement,
     Shift,
@@ -61,6 +62,12 @@ class PortalWorkflowTests(TestCase):
         )
         self.admin = User.objects.create_user(
             username="admin@example.nl", email="admin@example.nl", password=self.password, role=User.Role.ADMIN
+        )
+        self.intercedent = User.objects.create_user(
+            username="intercedent@example.nl",
+            email="intercedent@example.nl",
+            password=self.password,
+            role=User.Role.INTERCEDENT,
         )
         self.employer_a = User.objects.create_user(
             username="a@example.nl", email="a@example.nl", password=self.password, role=User.Role.EMPLOYER, organization=self.org_a
@@ -181,6 +188,43 @@ class PortalWorkflowTests(TestCase):
         self.client.force_login(self.employee_user)
         self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 200)
 
+    def test_confidential_candidate_document_is_staff_only(self):
+        document = Document.objects.create(
+            title="W-document voorzijde",
+            category=Document.Category.W_DOCUMENT_FRONT,
+            visibility=Document.Visibility.STAFF,
+            employee=self.employee,
+            file=SimpleUploadedFile("w-document.pdf", b"%PDF-1.4 test", content_type="application/pdf"),
+            sha256="1" * 64,
+            uploaded_by=self.intercedent,
+        )
+        self.client.force_login(self.intercedent)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 200)
+        self.client.force_login(self.employer_a)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 403)
+        self.client.force_login(self.employee_user)
+        self.assertEqual(self.client.get(reverse("document_download", args=[document.pk])).status_code, 403)
+
+    def test_sensitive_candidate_fields_are_encrypted_and_masked(self):
+        self.employee.document_full_name = "Samira Voorbeeld"
+        self.employee.set_bsn("111222333")
+        self.employee.set_iban("NL91ABNA0417164300")
+        self.employee.save()
+        self.assertNotIn("111222333", self.employee.bsn_encrypted)
+        self.assertNotIn("NL91ABNA0417164300", self.employee.iban_encrypted)
+        self.assertEqual(self.employee.masked_bsn, "*****2333")
+        self.assertEqual(self.employee.masked_iban, "**** 4300")
+
+        self.client.force_login(self.intercedent)
+        response = self.client.get(reverse("intercedent_candidate_detail", args=[self.employee.pk]))
+        self.assertContains(response, "*****2333")
+        self.assertContains(response, "**** 4300")
+        self.assertNotContains(response, "111222333")
+        self.client.force_login(self.employer_a)
+        self.assertEqual(
+            self.client.get(reverse("intercedent_candidate_detail", args=[self.employee.pk])).status_code,
+            403,
+        )
     def test_availability_for_same_date_is_updated(self):
         day = timezone.localdate() + timedelta(days=5)
         self.client.force_login(self.employee_user)
@@ -218,7 +262,11 @@ class PortalWorkflowTests(TestCase):
         role_pages = [
             (
                 self.admin,
-                ["admin_dashboard", "organizations", "employees", "invitations", "admin_requests", "admin_planning", "admin_hours", "admin_documents", "payroll_exports", "audit_logs"],
+                ["admin_dashboard", "admin_compliance", "organizations", "employees", "invitations", "admin_requests", "admin_planning", "admin_hours", "admin_documents", "payroll_exports", "audit_logs"],
+            ),
+            (
+                self.intercedent,
+                ["intercedent_dashboard", "intercedent_candidates", "intercedent_customers", "intercedent_vacancies", "intercedent_matching", "leave_requests_review"],
             ),
             (
                 self.employer_a,
@@ -226,7 +274,7 @@ class PortalWorkflowTests(TestCase):
             ),
             (
                 self.employee_user,
-                ["employee_dashboard", "employee_schedule", "employee_hours", "employee_availability", "employee_documents"],
+                ["employee_dashboard", "employee_schedule", "employee_leave", "employee_hours", "employee_availability", "employee_documents"],
             ),
         ]
         for account, pages in role_pages:
@@ -234,6 +282,47 @@ class PortalWorkflowTests(TestCase):
             for name in pages:
                 with self.subTest(role=account.role, page=name):
                     self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+
+        self.client.force_login(self.intercedent)
+        self.assertEqual(self.client.get(reverse("intercedent_candidate_detail", args=[self.employee.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("intercedent_customer_detail", args=[self.org_a.pk])).status_code, 200)
+
+    def test_employee_leave_request_can_be_approved_by_intercedent(self):
+        start = timezone.localdate() + timedelta(days=14)
+        self.client.force_login(self.employee_user)
+        response = self.client.post(
+            reverse("employee_leave"),
+            {
+                "leave_type": LeaveRequest.LeaveType.VACATION,
+                "start_date": start.isoformat(),
+                "end_date": (start + timedelta(days=2)).isoformat(),
+                "employee_note": "Familiebezoek",
+            },
+        )
+        self.assertRedirects(response, reverse("employee_leave"))
+        item = LeaveRequest.objects.get(employee=self.employee)
+        self.assertEqual(item.status, LeaveRequest.Status.PENDING)
+
+        self.client.force_login(self.intercedent)
+        response = self.client.post(
+            reverse("leave_request_decision", args=[item.pk]),
+            {"decision": LeaveRequest.Status.APPROVED, "decision_note": "Planning afgestemd"},
+        )
+        self.assertRedirects(response, reverse("leave_requests_review"))
+        item.refresh_from_db()
+        self.assertEqual(item.status, LeaveRequest.Status.APPROVED)
+        self.assertEqual(item.reviewed_by, self.intercedent)
+
+    def test_language_switch_is_limited_to_employee_portal(self):
+        self.client.post(reverse("set_language"), {"language": "so", "next": "/"})
+        self.client.force_login(self.employer_a)
+        page = self.client.get(reverse("employer_dashboard"))
+        self.assertContains(page, '<html lang="nl" dir="ltr">', html=False)
+        self.assertNotContains(page, "data-language-switch")
+        self.client.force_login(self.employee_user)
+        page = self.client.get(reverse("employee_dashboard"))
+        self.assertContains(page, '<html lang="so" dir="ltr">', html=False)
+        self.assertContains(page, "data-language-switch")
 
     def test_all_requested_languages_can_be_selected(self):
         expected = {
@@ -261,8 +350,47 @@ class PortalWorkflowTests(TestCase):
         self.employee_user.refresh_from_db()
         self.assertEqual(self.employee_user.preferred_language, "so")
         page = self.client.get(reverse("employee_dashboard"))
-        self.assertContains(page, "Jadwalkaaga, saacadahaaga iyo dukumentiyadaada")
+        self.assertContains(page, "Jadwalkaaga, fasaxaaga, saacadahaaga iyo dukumentiyadaada")
         self.assertContains(page, '<html lang="so" dir="ltr">', html=False)
+
+    def test_employee_weekdays_translate_in_every_language(self):
+        expected = {
+            "en": "Monday",
+            "ar": "الاثنين",
+            "uk": "Понеділок",
+            "so": "Isniin",
+            "fa": "دوشنبه",
+        }
+        self.client.force_login(self.employee_user)
+        for language, monday in expected.items():
+            with self.subTest(language=language):
+                self.client.post(
+                    reverse("set_language"),
+                    {"language": language, "next": reverse("employee_schedule")},
+                )
+                page = self.client.get(reverse("employee_schedule"))
+                self.assertContains(page, monday)
+
+    def test_dynamic_employee_hours_are_fully_translated(self):
+        TimeEntry.objects.create(
+            shift=self.shift,
+            actual_start=self.shift.starts_at,
+            actual_end=self.shift.ends_at,
+            break_minutes=30,
+            employer_approval=TimeEntry.Approval.APPROVED,
+            employee_approval=TimeEntry.Approval.PENDING,
+        )
+        self.client.force_login(self.employee_user)
+        self.client.post(
+            reverse("set_language"),
+            {"language": "so", "next": reverse("employee_dashboard")},
+        )
+        page = self.client.get(reverse("employee_dashboard"))
+        self.assertContains(page, "7.50")
+        self.assertContains(page, "saacadood")
+        self.assertContains(page, "Loo-shaqeeyuhu wuu ansixiyay")
+        self.assertContains(page, 'aria-label="Xir liiska"', html=False)
+        self.assertNotContains(page, "goedgekeurd door werkgever")
 
 
 class TwoFactorSecurityTests(TestCase):

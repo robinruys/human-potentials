@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Verlof{% endblock %}{% block page_title %}Verlof{% endblock %}
+{% block page_subtitle %}Vraag verlof of niet-beschikbare dagen aan{% endblock %}
+{% block content %}
+<div class="split-layout">
+  <section class="panel form-panel"><h2>Nieuwe aanvraag</h2><p class="privacy-note">Vermeld geen medische gegevens. Een korte praktische toelichting is voldoende.</p><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Aanvraag indienen</button></div></form></section>
+  <section class="panel"><div class="panel-header"><div><h2>Mijn aanvragen</h2><p>Status en beslissing per periode</p></div></div><div class="compact-list">{% for item in leave_requests %}<div class="list-row"><div><strong>{{ item.start_date|date:'d-m-Y' }} <span>tot en met</span> {{ item.end_date|date:'d-m-Y' }}</strong><p>{{ item.get_leave_type_display }}{% if item.decision_note %} · {{ item.decision_note }}{% endif %}</p></div><div class="action-row"><span class="status{% if item.status == 'approved' %} green{% elif item.status == 'pending' %} orange{% endif %}">{{ item.get_status_display }}</span>{% if item.status == 'pending' %}<form method="post" action="{% url 'employee_leave_cancel' item.pk %}">{% csrf_token %}<button class="button button-small button-danger" type="submit">Intrekken</button></form>{% endif %}</div></div>{% empty %}<div class="empty">Nog geen verlofaanvragen.</div>{% endfor %}</div></section>
+</div>
+{% endblock %}

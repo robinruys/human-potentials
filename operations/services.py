@@ -35,6 +35,8 @@ def audit(request, action, obj=None, metadata=None):
 def can_access_document(user, document):
     if user.is_superuser or user.role == User.Role.ADMIN:
         return True
+    if user.role == User.Role.INTERCEDENT:
+        return document.visibility == document.Visibility.STAFF
     if user.role == User.Role.EMPLOYER:
         return document.visibility in {document.Visibility.EMPLOYER, document.Visibility.BOTH} and document.organization_id == user.organization_id
     if user.role == User.Role.EMPLOYEE:

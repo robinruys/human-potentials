@@ -8,42 +8,63 @@
   <title>{% block title %}Portaal{% endblock %} · Human Potentials</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="portal-body">
+<body class="portal-body role-{{ user.role }}">
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="{% url 'dashboard' %}"><span>human</span><strong>potentials</strong></a>
+    <a class="brand portal-brand" href="{% url 'dashboard' %}" aria-label="Human Potentials"><span>human</span><strong>potentials</strong></a>
+    <button class="sidebar-close" type="button" aria-label="Menu sluiten" onclick="document.getElementById('sidebar').classList.remove('open')">×</button>
     <div class="role-pill">{{ user.get_role_display }}</div>
-    <nav class="side-nav">
+    <nav class="side-nav" aria-label="Portaalnavigatie">
       {% if user.role == 'admin' %}
+        <span class="nav-label">Beheer & controle</span>
         <a href="{% url 'admin_dashboard' %}">Overzicht</a>
-        <a href="{% url 'organizations' %}">Opdrachtgevers</a>
-        <a href="{% url 'employees' %}">Werknemers</a>
-        <a href="{% url 'admin_requests' %}">Aanvragen & matching</a>
-        <a href="{% url 'admin_planning' %}">Planning</a>
-        <a href="{% url 'admin_hours' %}">Uren</a>
+        <a href="{% url 'admin_compliance' %}">Compliance</a>
+        <a href="{% url 'admin_hours' %}">Urencontrole</a>
         <a href="{% url 'admin_documents' %}">Documenten</a>
         <a href="{% url 'payroll_exports' %}">Payroll-export</a>
+        <span class="nav-label">Toegang & toezicht</span>
         <a href="{% url 'invitations' %}">Accounts</a>
         <a href="{% url 'audit_logs' %}">Auditlog</a>
+      {% elif user.role == 'intercedent' %}
+        <span class="nav-label">Werkproces</span>
+        <a href="{% url 'intercedent_dashboard' %}">Overzicht</a>
+        <a href="{% url 'intercedent_candidates' %}">Kandidatenbeheer</a>
+        <a href="{% url 'intercedent_customers' %}">Klantenbeheer</a>
+        <a href="{% url 'intercedent_vacancies' %}">Vacatures</a>
+        <a href="{% url 'intercedent_matching' %}">Matching</a>
       {% elif user.role == 'employer' %}
+        <span class="nav-label">Mijn organisatie</span>
         <a href="{% url 'employer_dashboard' %}">Overzicht</a>
-        <a href="{% url 'employer_requests' %}">Personeel aanvragen</a>
-        <a href="{% url 'employer_workers' %}">Mijn werknemers</a>
-        <a href="{% url 'employer_planning' %}">Planning</a>
+        <a href="{% url 'employer_workers' %}">Mijn flexwerkers</a>
+        <a href="{% url 'employer_planning' %}">Weekplanning</a>
         <a href="{% url 'employer_hours' %}">Uren goedkeuren</a>
         <a href="{% url 'employer_absence' %}">Verzuim melden</a>
-        <a href="{% url 'employer_documents' %}">Contracten</a>
+        <a href="{% url 'employer_requests' %}">Personeel aanvragen</a>
+        <a href="{% url 'employer_documents' %}">Documenten</a>
       {% else %}
+        <span class="nav-label">Mijn werk</span>
         <a href="{% url 'employee_dashboard' %}">Overzicht</a>
-        <a href="{% url 'employee_schedule' %}">Mijn planning</a>
-        <a href="{% url 'employee_hours' %}">Mijn uren</a>
-        <a href="{% url 'employee_availability' %}">Beschikbaarheid</a>
-        <a href="{% url 'employee_documents' %}">Documenten</a>
+        <a href="{% url 'employee_schedule' %}">Weekplanning</a>
+        <a href="{% url 'employee_leave' %}">Verlof</a>
+        <a href="{% url 'employee_hours' %}">Uren accorderen</a>
+        <a href="{% url 'employee_documents' %}">Mijn documenten</a>
       {% endif %}
     </nav>
-    <div class="sidebar-bottom"><a href="{% url 'home' %}">Publieke website</a><a href="{% url 'logout' %}">Veilig uitloggen</a></div>
+    <div class="sidebar-bottom">
+      <div class="security-mark"><span aria-hidden="true">●</span> Beveiligde omgeving</div>
+      <a href="{% url 'home' %}">Publieke website</a>
+      <a href="{% url 'logout' %}">Veilig uitloggen</a>
+    </div>
   </aside>
   <div class="portal-shell">
-    <header class="topbar"><button class="menu-button" type="button" aria-label="Menu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button><div><div class="topbar-title">{% block page_title %}Portaal{% endblock %}</div><div class="topbar-subtitle">{% block page_subtitle %}{% endblock %}</div></div>{% include 'shared/language_switch.html' %}<div class="user-chip"><span>{{ user.display_name }}</span><b>{{ user.first_name|first|default:'H' }}{{ user.last_name|first|default:'P' }}</b></div></header>
+    <header class="topbar">
+      <button class="menu-button" type="button" aria-label="Menu" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <div class="topbar-copy">
+        <div class="topbar-title">{% block page_title %}Portaal{% endblock %}</div>
+        <div class="topbar-subtitle">{% block page_subtitle %}{% endblock %}</div>
+      </div>
+      {% if user.role == 'employee' %}{% include 'shared/language_switch.html' %}{% endif %}
+      <div class="user-chip"><span>{{ user.display_name }}</span><b>{{ user.first_name|first|default:'H' }}{{ user.last_name|first|default:'P' }}</b></div>
+    </header>
     <main class="content">
       {% if messages %}<div class="messages">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
       {% block content %}{% endblock %}

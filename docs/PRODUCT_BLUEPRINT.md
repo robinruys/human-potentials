@@ -44,13 +44,19 @@ Een gezonde opschaalbeslissing vereist niet alleen 30 actieve mensen, maar ook h
 ```mermaid
 erDiagram
     ORGANIZATION ||--o{ USER : werkgeversaccounts
+    USER ||--o{ ORGANIZATION : intercedent_verantwoordelijk
     USER ||--o| EMPLOYEE_PROFILE : werknemersaccount
+    ORGANIZATION ||--o{ ORGANIZATION_CONTACT : contactpersonen
+    ORGANIZATION ||--o{ ORGANIZATION_BRANCH : vestigingen
+    ORGANIZATION ||--o{ CRM_INTERACTION : klantcontact
+    EMPLOYEE_PROFILE ||--o{ CRM_INTERACTION : kandidaatcontact
     ORGANIZATION ||--o{ STAFF_REQUEST : vraagt
     EMPLOYEE_PROFILE ||--o{ PLACEMENT : wordt_geplaatst
     ORGANIZATION ||--o{ PLACEMENT : ontvangt
     PLACEMENT ||--o{ SHIFT : planning
     SHIFT ||--o| TIME_ENTRY : gewerkte_uren
     EMPLOYEE_PROFILE ||--o{ AVAILABILITY : beschikbaarheid
+    EMPLOYEE_PROFILE ||--o{ LEAVE_REQUEST : verlof
     PLACEMENT ||--o{ DOCUMENT : dossier
     TIME_ENTRY ||--o| PAYROLL_EXPORT_ITEM : exportregel
     PAYROLL_EXPORT ||--o{ PAYROLL_EXPORT_ITEM : bevat
@@ -58,13 +64,13 @@ erDiagram
 
 ## Eigenaarschap
 
-| Onderwerp | Human Potentials | Opdrachtgever | Werknemer | Payroller |
-|---|---|---|---|---|
-| Personeelsvraag en planning | regie | invoer/goedkeuring | inzage | — |
-| Matching en begeleiding | eigenaar | feedback | deelname | — |
-| Dossiercontrole | operationele regie | benodigde bedrijfsinfo | eigen documenten | werkgeverscontrole volgens contract |
-| Uren | uitzonderingen/correcties | eerste akkoord | tweede akkoord | loonverwerking |
-| Contract/juridisch werkgeverschap | coördinatie | inleenafspraken | ondertekening | eindverantwoordelijk volgens contract |
-| Payroll-export | maken/controleren | — | — | importeren/accepteren |
+| Onderwerp | Admin | Intercedent | Opdrachtgever | Flexwerker | Payroller |
+|---|---|---|---|---|---|
+| Personeelsvraag en planning | toezicht | matching/regie | invoer/goedkeuring | inzage | — |
+| Matching en begeleiding | toezicht | eigenaar | feedback | deelname | — |
+| Dossiercontrole | compliance-eindcontrole | dossieropbouw | benodigde bedrijfsinfo | eigen documenten | werkgeverscontrole volgens contract |
+| Uren | uitzonderingen/correcties | operationele opvolging | eerste akkoord | tweede akkoord | loonverwerking |
+| Contract/juridisch werkgeverschap | controle/coördinatie | operationele begeleiding | inleenafspraken | ondertekening | eindverantwoordelijk volgens contract |
+| Payroll-export | maken/controleren | dossier compleet houden | — | — | importeren/accepteren |
 
 Deze tabel is een operationeel voorstel; de definitieve verantwoordelijkheden horen in de contracten met opdrachtgever en payroller.
