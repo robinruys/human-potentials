@@ -1,0 +1,55 @@
+{% extends "public/base.html" %}
+{% load static %}
+{% block title %}Over Human Potentials{% endblock %}
+{% block content %}
+<section class="about-hero">
+  <div class="shell about-hero__grid">
+    <div class="reveal">
+      <span class="eyebrow">Over Human Potentials</span>
+      <h1>Talent krijgt pas waarde als iemand de deur opent.</h1>
+      <p class="lead">Human Potentials verbindt productiebedrijven met mensen die graag willen werken, maar niet vanzelf toegang vinden tot de arbeidsmarkt.</p>
+    </div>
+    <div class="about-hero__image reveal">
+      <img src="{% static 'images/human-potentials-team.webp' %}" alt="Een divers team in gesprek tijdens het werk">
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell founder-grid">
+    <div class="founder-card reveal"><span class="quote-mark">“</span><p>Ik zag mensen die graag wilden bijdragen, maar verdwaalden tussen regels en verwachtingen. Daar kunnen we iets aan doen.</p><strong>Oprichter Human Potentials</strong><small>Voormalig woonbegeleider bij het COA</small></div>
+    <div class="reveal">
+      <span class="eyebrow">Hoe het begon</span>
+      <h2>Op de COA-locatie werd het idee concreet.</h2>
+      <p>Als woonbegeleider sprak onze oprichter dagelijks mensen met heel verschillende achtergronden. Monteurs, productiemedewerkers, chauffeurs en vakmensen die vooruit wilden, maar moeite hadden om een werkgever te bereiken.</p>
+      <p>Tegelijkertijd zoeken bedrijven in de regio betrouwbare mensen. Human Potentials brengt die twee werelden bij elkaar en blijft betrokken nadat de handtekening is gezet.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--soft">
+  <div class="shell mission-grid">
+    <article class="reveal"><span class="eyebrow">Onze missie</span><h2>Werk bereikbaar maken.</h2><p>We willen mensen met een vluchtelingenachtergrond een eerlijke route naar duurzaam werk geven en werkgevers helpen om die stap zorgvuldig te zetten.</p></article>
+    <article class="reveal"><span class="eyebrow">Onze visie</span><h2>Een plaatsing moet voor beide kanten blijven werken.</h2><p>Daarom combineren we selectie met praktische voorbereiding, persoonlijke begeleiding en een administratie waarop werkgever, werknemer en payrollpartner kunnen vertrouwen.</p></article>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell">
+    <div class="section-heading reveal"><span class="eyebrow">Waar we naartoe werken</span><h2>Groei die beheersbaar en persoonlijk blijft.</h2><p>We beginnen bewust in één regio en één sector. Eerst bewijzen dat de aanpak werkt, daarna pas uitbreiden.</p></div>
+    <div class="numbers-grid">
+      <article class="reveal"><strong>30</strong><span>actieve uitzendkrachten als eerste mijlpaal</span></article>
+      <article class="reveal"><strong>1 uur</strong><span>maximale focusafstand rond Hoofddorp</span></article>
+      <article class="reveal"><strong>250</strong><span>actieve werknemers die het systeem aankan</span></article>
+      <article class="reveal"><strong>50</strong><span>opdrachtgevers binnen de geplande capaciteit</span></article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--compact">
+  <div class="shell cta-band reveal">
+    <div><span class="eyebrow eyebrow--light">Kennismaken?</span><h2>We vertellen graag hoe we de eerste plaatsingen aanpakken.</h2></div>
+    <a class="button button--light" href="{% url 'public_contact' %}">Neem contact op</a>
+  </div>
+</section>
+{% endblock %}

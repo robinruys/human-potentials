@@ -6,6 +6,11 @@ from . import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("werkgevers/", views.public_employers, name="public_employers"),
+    path("werkzoekenden/", views.public_workers, name="public_workers"),
+    path("werkzoekenden/aanmelden/", views.public_apply, name="public_apply"),
+    path("over-ons/", views.public_about, name="public_about"),
+    path("contact/", views.public_contact, name="public_contact"),
     path("health/", views.health, name="health"),
     path("taal/", views.set_language_preference, name="set_language"),
     path("inloggen/", views.login_view, name="login"),

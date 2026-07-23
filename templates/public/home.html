@@ -1,8 +1,106 @@
+{% extends "public/base.html" %}
 {% load static %}
-<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Human Potentials · personeel voor productie</title><link rel="stylesheet" href="{% static 'css/app.css' %}"></head><body>
-<header class="public-header"><a class="brand" href="/"><span>human</span><strong>potentials</strong></a><nav><a href="#werkwijze">Werkwijze</a><a href="#voor-wie">Voor werkgevers</a>{% include 'shared/language_switch.html' %}<a class="button button-primary" href="{% url 'login' %}">Inloggen portaal</a></nav></header>
-<main class="public-main">
-  <section class="public-hero"><div><span class="eyebrow">Productiepersoneel · Hoofddorp en omgeving</span><h1>Betrouwbare mensen. Een planning die klopt.</h1><p>Human Potentials regelt de werving, persoonlijke begeleiding en dagelijkse operatie. De externe payroller verzorgt het formele dienstverband en de salarisverwerking.</p><div class="hero-actions"><a class="button button-primary" href="mailto:contact@humanpotentials.nl">Bespreek uw personeelsvraag</a><a class="button" href="#werkwijze">Bekijk de werkwijze</a></div><div class="trust-line"><span>Betrouwbare matching</span><span>Persoonlijke begeleiding</span><span>Uren dubbel geaccordeerd</span></div></div><aside class="hero-card"><span>Transparante tariefopbouw</span><strong>uurloon × 2,3</strong><p>Vooraf inzichtelijk. De definitieve berekening en arbeidsvoorwaarden worden per plaatsing vastgelegd.</p></aside></section>
-  <section id="werkwijze" class="public-section"><span class="eyebrow">Van aanvraag tot payroll</span><h2>Eén operationele keten.</h2><div class="step-grid"><article><b>01</b><h3>Aanvraag</h3><p>Functie, locatie, uren, startdatum en ploeg worden vastgelegd.</p></article><article><b>02</b><h3>Matching</h3><p>We toetsen ervaring, vervoer, beschikbaarheid en werkfit.</p></article><article><b>03</b><h3>Plaatsing</h3><p>Contractstatus, planning en documenten staan centraal.</p></article><article><b>04</b><h3>Uren & payroll</h3><p>Werkgever en werknemer accorderen voordat de export naar de payroller gaat.</p></article></div></section>
-  <section id="voor-wie" class="public-section soft"><div><span class="eyebrow">Eerste focusregio</span><h2>Productiebedrijven binnen circa één uur van Hoofddorp.</h2><p>We starten bewust regionaal. Bij 30 actieve uitzendkrachten rollen we uit naar andere regio’s in Noord-Holland en daarna naar de rest van Nederland.</p></div><div class="capacity"><strong>250</strong><span>actieve werknemers</span><strong>50</strong><span>opdrachtgevers</span></div></section>
-</main><footer class="public-footer"><span>© 2026 Human Potentials</span><span>Matching · begeleiding · operationele regie</span></footer></body></html>
+{% block title %}Human Potentials · betrouwbare mensen voor productie{% endblock %}
+{% block content %}
+<section class="hero hero--home">
+  <div class="shell hero__grid">
+    <div class="hero__copy reveal">
+      <span class="eyebrow">Personeel nodig in de regio Hoofddorp?</span>
+      <h1>Goede mensen vinden is één ding. Zorgen dat het blijft werken, doen wij.</h1>
+      <p class="lead">Human Potentials helpt productiebedrijven aan gemotiveerde mensen met een vluchtelingenachtergrond. We regelen de match, blijven betrokken op de werkvloer en houden de administratie op orde.</p>
+      <div class="button-row">
+        <a class="button button--primary" href="{% url 'public_employers' %}">Ik zoek personeel</a>
+        <a class="button button--secondary" href="{% url 'public_workers' %}">Ik zoek werk</a>
+      </div>
+      <div class="hero__proof" aria-label="Onze drie zekerheden">
+        <span><i aria-hidden="true"></i>Betrouwbare plaatsingen</span>
+        <span><i aria-hidden="true"></i>Eén vast aanspreekpunt</span>
+        <span><i aria-hidden="true"></i>Dossier en uren op orde</span>
+      </div>
+    </div>
+    <div class="hero__visual reveal">
+      <img src="{% static 'images/human-potentials-team.webp' %}" alt="Collega's in gesprek op een productiewerkvloer">
+      <div class="floating-note floating-note--top">
+        <small>Onze aanpak</small>
+        <strong>Menselijk én zorgvuldig</strong>
+      </div>
+      <div class="floating-note floating-note--bottom">
+        <span class="status-dot"></span>
+        <p>Begeleiding stopt niet na de eerste werkdag.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="trust-strip">
+  <div class="shell trust-strip__inner">
+    <span>Focus op productie</span>
+    <span>Hoofddorp en circa één uur reistijd</span>
+    <span>Externe payrollpartner als juridisch werkgever</span>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell">
+    <div class="section-heading reveal">
+      <span class="eyebrow">Drie dingen die moeten kloppen</span>
+      <h2>Een goede plaatsing begint vóór de eerste werkdag.</h2>
+      <p>We kijken naar wat iemand kan, wat een bedrijf nodig heeft en wat er praktisch nodig is om elke dag goed op het werk te komen.</p>
+    </div>
+    <div class="pillar-grid">
+      <article class="pillar-card reveal">
+        <span class="icon-chip" aria-hidden="true">01</span>
+        <h3>Betrouwbare matching</h3>
+        <p>We bespreken ervaring, beschikbaarheid, vervoer, taal en de werkplek. Zo stellen we alleen iemand voor als de basis klopt.</p>
+        <a class="text-link" href="{% url 'public_employers' %}">Bekijk onze werkwijze</a>
+      </article>
+      <article class="pillar-card pillar-card--green reveal">
+        <span class="icon-chip" aria-hidden="true">02</span>
+        <h3>Persoonlijke begeleiding</h3>
+        <p>Werkgever en werknemer hebben een vast aanspreekpunt. We blijven in contact, bespreken hoe het gaat en pakken knelpunten vroeg aan.</p>
+        <a class="text-link" href="{% url 'public_about' %}">Waarom we dit doen</a>
+      </article>
+      <article class="pillar-card pillar-card--warm reveal">
+        <span class="icon-chip" aria-hidden="true">03</span>
+        <h3>Administratie geregeld</h3>
+        <p>Wij bewaken planning, uren, documenten en de operationele voorbereiding van TWV-aanvragen en contracten. De payrollpartner verzorgt het formele dienstverband en de verloning.</p>
+        <a class="text-link" href="{% url 'public_employers' %}#ontzorging">Dit nemen we uit handen</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--layered">
+  <div class="shell story-grid">
+    <div class="story-panel reveal">
+      <span class="eyebrow eyebrow--light">Van dichtbij gezien</span>
+      <h2>Veel talent staat nog aan de kant. Niet omdat mensen niet willen.</h2>
+      <p>Onze oprichter werkte als woonbegeleider bij het COA. Daar zag hij mensen met vakkennis, werkervaring en motivatie, die vastliepen op regels, taal of het ontbreken van een netwerk.</p>
+      <p>Human Potentials is opgericht om die afstand kleiner te maken. Nuchter, persoonlijk en met aandacht voor wat er op de werkvloer echt nodig is.</p>
+      <a class="button button--light" href="{% url 'public_about' %}">Lees ons verhaal</a>
+    </div>
+    <div class="journey-card reveal">
+      <span class="eyebrow">Zo houden we grip</span>
+      <ol class="compact-steps">
+        <li><span>1</span><div><strong>De vraag scherp krijgen</strong><p>Werk, ploeg, locatie en verwachtingen.</p></div></li>
+        <li><span>2</span><div><strong>De mens leren kennen</strong><p>Ervaring, mogelijkheden en praktische fit.</p></div></li>
+        <li><span>3</span><div><strong>Goed voorbereid starten</strong><p>Dossier, planning en afspraken duidelijk.</p></div></li>
+        <li><span>4</span><div><strong>Betrokken blijven</strong><p>Contact, evaluatie en urencontrole.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell split-callout reveal">
+    <div>
+      <span class="eyebrow">Een concrete personeelsvraag?</span>
+      <h2>Vertel wat u nodig heeft. Dan zeggen wij eerlijk wat haalbaar is.</h2>
+    </div>
+    <div>
+      <p>Vul locatie, sector, taal, uren en startmoment in. U krijgt direct een eerste indicatie en kunt zonder verplichting contact opnemen.</p>
+      <a class="button button--primary" href="{% url 'public_employers' %}#personeelscheck">Doe de personeelscheck</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

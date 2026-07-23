@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="nl" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block meta_description %}Human Potentials helpt productiebedrijven rond Hoofddorp met betrouwbare matching, persoonlijke begeleiding en een administratie die klopt.{% endblock %}">
+  <title>{% block title %}Human Potentials{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/public-site.css' %}">
+  <script src="{% static 'js/public-site.js' %}" defer></script>
+</head>
+<body class="public-site">
+  <a class="skip-link" href="#inhoud">Naar de inhoud</a>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="site-logo" href="{% url 'home' %}" aria-label="Human Potentials home">
+        <span class="site-logo__mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="site-logo__text"><span>human</span><strong>potentials</strong></span>
+      </a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-navigation" aria-label="Menu openen">
+        <span></span><span></span><span></span>
+      </button>
+      <span id="menu-open-label" hidden>Menu openen</span>
+      <span id="menu-close-label" hidden>Menu sluiten</span>
+      <nav class="site-navigation" id="site-navigation" aria-label="Hoofdnavigatie">
+        <a href="{% url 'public_employers' %}"{% if request.resolver_match.url_name == "public_employers" %} aria-current="page"{% endif %}>Voor werkgevers</a>
+        <a href="{% url 'public_workers' %}"{% if request.resolver_match.url_name == "public_workers" or request.resolver_match.url_name == "public_apply" %} aria-current="page"{% endif %}>Voor werkzoekenden</a>
+        <a href="{% url 'public_about' %}"{% if request.resolver_match.url_name == "public_about" %} aria-current="page"{% endif %}>Over ons</a>
+        <a href="{% url 'public_contact' %}"{% if request.resolver_match.url_name == "public_contact" %} aria-current="page"{% endif %}>Contact</a>
+        {% include "shared/language_switch.html" %}
+        <a class="button button--small button--primary portal-link" href="{% url 'login' %}">Inloggen portaal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="inhoud">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__main">
+      <a class="site-logo site-logo--footer" href="{% url 'home' %}">
+        <span class="site-logo__mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="site-logo__text"><span>human</span><strong>potentials</strong></span>
+      </a>
+      <div>
+        <p class="footer-title">Werk dat werkt voor mensen én bedrijven.</p>
+        <p>Betrouwbare matching, persoonlijke begeleiding en operationele ontzorging voor productiebedrijven rond Hoofddorp.</p>
+      </div>
+      <div class="footer-links">
+        <a href="{% url 'public_employers' %}">Voor werkgevers</a>
+        <a href="{% url 'public_workers' %}">Voor werkzoekenden</a>
+        <a href="{% url 'public_about' %}">Over ons</a>
+        <a href="{% url 'public_contact' %}">Contact</a>
+      </div>
+      <div class="footer-links">
+        <a href="{% url 'login' %}">Werkgeversportaal</a>
+        <a href="{% url 'login' %}">Werknemersportaal</a>
+        <a href="mailto:contact@humanpotentials.nl">contact@humanpotentials.nl</a>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <span>© 2026 Human Potentials</span>
+      <span>Regio Hoofddorp en omgeving</span>
+    </div>
+  </footer>
+</body>
+</html>

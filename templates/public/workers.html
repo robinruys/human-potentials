@@ -1,0 +1,67 @@
+{% extends "public/base.html" %}
+{% block title %}Voor werkzoekenden · Human Potentials{% endblock %}
+{% block meta_description %}Human Potentials helpt werkzoekenden met een vluchtelingenachtergrond aan passend werk en persoonlijke begeleiding.{% endblock %}
+{% block content %}
+<section class="subhero subhero--green">
+  <div class="shell subhero__grid">
+    <div class="reveal">
+      <span class="eyebrow">Voor werkzoekenden</span>
+      <h1>Werk dat past bij wat jij kunt én bij jouw dagelijks leven.</h1>
+      <p class="lead">We luisteren naar jouw ervaring, beschikbaarheid, vervoer en wensen. Daarna zoeken we werk waar je goed voorbereid kunt beginnen.</p>
+      <div class="button-row">
+        <a class="button button--primary" href="{% url 'public_apply' %}">Meld je aan</a>
+        <a class="button button--secondary" href="{% url 'login' %}">Naar het werknemersportaal</a>
+      </div>
+    </div>
+    <aside class="promise-card reveal">
+      <span class="eyebrow">Wat je van ons mag verwachten</span>
+      <ul class="check-list">
+        <li>Een eerlijk gesprek over passend werk</li>
+        <li>Duidelijke uitleg vóór je start</li>
+        <li>Hulp bij planning en documenten</li>
+        <li>Een vast aanspreekpunt tijdens je werk</li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<section class="section">
+  <div class="shell">
+    <div class="section-heading reveal">
+      <span class="eyebrow">Zo helpen we jou</span>
+      <h2>Je hoeft het niet alleen uit te zoeken.</h2>
+      <p>We nemen de tijd om te begrijpen wat haalbaar is. Als iets niet past, zeggen we dat ook.</p>
+    </div>
+    <div class="worker-steps">
+      <article class="reveal"><span>1</span><h3>Aanmelden</h3><p>Je vertelt waar je woont, wanneer je kunt werken, hoe je reist en welke ervaring je hebt.</p></article>
+      <article class="reveal"><span>2</span><h3>Kennismaken</h3><p>We bespreken welk werk bij jou past, hoeveel reistijd haalbaar is en wat je graag wilt leren.</p></article>
+      <article class="reveal"><span>3</span><h3>Voorstellen</h3><p>We delen jouw profiel pas met een werkgever als we denken dat de werkplek past en jij akkoord bent.</p></article>
+      <article class="reveal"><span>4</span><h3>Beginnen en groeien</h3><p>We helpen bij de voorbereiding en blijven beschikbaar als je vragen hebt of iets op het werk wilt bespreken.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--soft">
+  <div class="shell portal-preview reveal">
+    <div>
+      <span class="eyebrow">Jouw werknemersportaal</span>
+      <h2>Alles over je werk op één veilige plek.</h2>
+      <p>Na je plaatsing krijg je een persoonlijk account met tweestapsinlog. Daar vind je jouw weekplanning, standplaats, uren, beschikbaarheid, verlof en documenten.</p>
+      <a class="button button--primary" href="{% url 'login' %}">Inloggen werknemersportaal</a>
+    </div>
+    <div class="portal-preview__screen" aria-label="Voorbeeld van het werknemersportaal">
+      <div class="preview-bar"><i></i><i></i><i></i><span>Mijn week</span></div>
+      <div class="preview-shift"><span>Ma</span><div><strong>Productiedienst</strong><small>08:00 – 16:30 · Hoofddorp</small></div><b>Bevestigd</b></div>
+      <div class="preview-shift"><span>Di</span><div><strong>Productiedienst</strong><small>08:00 – 16:30 · Hoofddorp</small></div><b>Bevestigd</b></div>
+      <div class="preview-docs"><span>Loonstroken</span><span>Contract</span><span>Jaaropgaven</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--compact">
+  <div class="shell split-callout reveal">
+    <div><span class="eyebrow">Klaar voor de eerste stap?</span><h2>Aanmelden duurt ongeveer vijf minuten.</h2></div>
+    <div><p>We vragen alleen informatie die nodig is voor een eerste kennismaking. Aanmelden betekent niet dat je ergens aan vastzit.</p><a class="button button--primary" href="{% url 'public_apply' %}">Start mijn aanmelding</a></div>
+  </div>
+</section>
+{% endblock %}

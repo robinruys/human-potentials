@@ -326,12 +326,12 @@ class PortalWorkflowTests(TestCase):
 
     def test_all_requested_languages_can_be_selected(self):
         expected = {
-            "nl": "Betrouwbare mensen. Een planning die klopt.",
-            "en": "Reliable people. A schedule that works.",
-            "ar": "أشخاص موثوقون. وجدول عمل دقيق.",
-            "uk": "Надійні люди. Графік, який працює.",
-            "so": "Dad lagu kalsoonaan karo. Jadwal sax ah.",
-            "fa": "افراد قابل اعتماد. برنامه‌ای که درست کار می‌کند.",
+            "nl": "Goede mensen vinden is één ding. Zorgen dat het blijft werken, doen wij.",
+            "en": "Finding good people is one thing. We help make the placement last.",
+            "ar": "العثور على أشخاص جيدين خطوة أولى. ونحن نعمل على استمرار نجاح التوظيف.",
+            "uk": "Знайти хороших людей — це перший крок. Ми допомагаємо, щоб співпраця тривала.",
+            "so": "Helidda dad wanaagsan waa tallaabada koowaad. Annagu waxaan ka shaqaynaa in shaqaalaysiintu sii guulaysato.",
+            "fa": "پیدا کردن نیروی خوب قدم اول است. ما کمک می‌کنیم همکاری پایدار بماند.",
         }
         for language, phrase in expected.items():
             with self.subTest(language=language):
@@ -342,6 +342,39 @@ class PortalWorkflowTests(TestCase):
                 self.assertContains(page, phrase)
                 direction = "rtl" if language in {"ar", "fa"} else "ltr"
                 self.assertContains(page, f'<html lang="{language}" dir="{direction}">', html=False)
+
+    def test_public_website_pages_render_and_link_to_portal(self):
+        pages = [
+            ("home", "Goede mensen vinden is één ding."),
+            ("public_employers", "bruto uurloon × 2,3"),
+            ("public_workers", "Werk dat past bij wat jij kunt"),
+            ("public_apply", "Beschikbaar vervoersmiddel"),
+            ("public_about", "Voormalig woonbegeleider bij het COA"),
+            ("public_contact", "contact@humanpotentials.nl"),
+        ]
+        for name, phrase in pages:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, phrase)
+                self.assertContains(response, reverse("login"))
+
+    def test_jobseeker_public_page_is_translated_to_somali_and_farsi(self):
+        expected = {
+            "so": ["Shaqo ku habboon kartidaada", "Gaadiidka aad haysato", "Gal xariirka shaqaalaha"],
+            "fa": ["کاری متناسب با توانایی", "وسیله رفت‌وآمد", "ورود به پرتال کارمند"],
+        }
+        for language, phrases in expected.items():
+            with self.subTest(language=language):
+                self.client.post(
+                    reverse("set_language"),
+                    {"language": language, "next": reverse("public_workers")},
+                )
+                workers_page = self.client.get(reverse("public_workers"))
+                apply_page = self.client.get(reverse("public_apply"))
+                self.assertContains(workers_page, phrases[0])
+                self.assertContains(apply_page, phrases[1])
+                self.assertContains(workers_page, phrases[2])
 
     def test_language_choice_is_saved_on_the_account(self):
         self.client.force_login(self.employee_user)

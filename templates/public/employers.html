@@ -1,0 +1,111 @@
+{% extends "public/base.html" %}
+{% block title %}Voor werkgevers · Human Potentials{% endblock %}
+{% block meta_description %}Human Potentials ontzorgt productiebedrijven rond Hoofddorp met matching, begeleiding, planning en administratie.{% endblock %}
+{% block content %}
+<section class="subhero">
+  <div class="shell subhero__grid">
+    <div class="reveal">
+      <span class="eyebrow">Voor werkgevers</span>
+      <h1>U zoekt mensen. Wij zorgen dat de plaatsing klopt.</h1>
+      <p class="lead">Van de eerste personeelsvraag tot de uren voor payroll: Human Potentials houdt de lijnen kort, de mensen betrokken en het dossier overzichtelijk.</p>
+      <div class="button-row">
+        <a class="button button--primary" href="#personeelscheck">Check mijn personeelsvraag</a>
+        <a class="button button--secondary" href="#werkwijze">Bekijk de werkwijze</a>
+      </div>
+    </div>
+    <aside class="rate-card reveal">
+      <span class="rate-card__label">Transparant tarief</span>
+      <strong>bruto uurloon × 2,3</strong>
+      <p>De tariefopbouw wordt vooraf besproken en per plaatsing vastgelegd.</p>
+      <div class="rate-card__rule"></div>
+      <h3>No cure, no pay</h3>
+      <p>U betaalt niet voor onze zoektocht. Facturatie begint zodra een medewerker daadwerkelijk bij u start.</p>
+    </aside>
+  </div>
+</section>
+
+<section class="section" id="personeelscheck">
+  <div class="shell checker-grid">
+    <div class="checker-copy reveal">
+      <span class="eyebrow">Vrijblijvende personeelscheck</span>
+      <h2>Kunnen wij iemand vinden voor uw werk?</h2>
+      <p>Geef vijf praktische punten door. De uitkomst is een eerste indicatie, geen automatische belofte. Een van onze mensen kijkt daarna graag met u mee.</p>
+      <ul class="check-list">
+        <li>Gericht op productie en logistiek rond Hoofddorp</li>
+        <li>Persoonlijk antwoord op uw vraag</li>
+        <li>Geen verplichting en geen verborgen kosten</li>
+      </ul>
+    </div>
+    <form class="checker-form reveal" id="staffing-checker" method="post">
+      {% csrf_token %}
+      <div class="form-grid">
+        <label>Locatie<input name="location" type="text" placeholder="Bijvoorbeeld Hoofddorp" required></label>
+        <label>Sector<select name="sector" required><option value="">Kies een sector</option><option>Productie</option><option>Logistiek</option><option>Verpakking</option><option>Food</option><option>Anders</option></select></label>
+        <label>Gewenste taal<select name="language" required><option value="">Kies een taal</option><option>Nederlands</option><option>Engels</option><option>Arabisch</option><option>Oekraïens</option><option>Somalisch</option><option>Farsi</option><option>Niet van belang</option></select></label>
+        <label>Uren per week<input name="hours" type="number" min="8" max="60" placeholder="Bijvoorbeeld 40" required></label>
+        <label class="form-span">Per wanneer<input name="start" type="date" required></label>
+      </div>
+      <button class="button button--primary button--wide" type="submit">Bekijk de eerste indicatie</button>
+      <p class="form-note">Uw gegevens worden bij deze check niet opgeslagen.</p>
+      <div class="checker-result" id="checker-result" hidden aria-live="polite">
+        <span class="result-icon" aria-hidden="true">✓</span>
+        <div>
+          <h3>Dit lijkt binnen onze focus te passen.</h3>
+          <p id="checker-success-copy">Op basis van deze gegevens verwachten we een passende kandidaat te kunnen zoeken. Neem vrijblijvend contact op; dan toetsen we binnen één werkdag of voorstellen binnen een week realistisch is.</p>
+          <a class="button button--primary" href="{% url 'public_contact' %}">Neem vrijblijvend contact op</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="section section--soft" id="ontzorging">
+  <div class="shell">
+    <div class="section-heading reveal">
+      <span class="eyebrow">Operationele ontzorging</span>
+      <h2>Geen losse eindjes tussen aanvraag, werkvloer en payroll.</h2>
+      <p>Wij zijn het vaste aanspreekpunt voor de dagelijkse samenwerking. De externe payrollpartner is juridisch werkgever en verzorgt de formele arbeidsovereenkomst en salarisverwerking.</p>
+    </div>
+    <div class="service-list">
+      <article class="service-row reveal"><span>01</span><div><h3>Matching en voorselectie</h3><p>We toetsen werkervaring, beschikbaarheid, bereikbaarheid, taal en verwachtingen voordat we iemand voorstellen.</p></div></article>
+      <article class="service-row reveal"><span>02</span><div><h3>Begeleiding op de werkvloer</h3><p>We bereiden de start voor, houden contact met beide kanten en plannen evaluatiemomenten.</p></div></article>
+      <article class="service-row reveal"><span>03</span><div><h3>Vergunningen en documenten</h3><p>We verzamelen en controleren de benodigde informatie voor onder meer een TWV-aanvraag en bewaken geldigheid en status. Formele beoordeling blijft bij de bevoegde instanties en betrokken partners.</p></div></article>
+      <article class="service-row reveal"><span>04</span><div><h3>Planning, uren en payrollgegevens</h3><p>Werkgever en werknemer accorderen de gewerkte uren. Daarna leveren we een gecontroleerde export aan de payrollpartner.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="werkwijze">
+  <div class="shell">
+    <div class="section-heading reveal">
+      <span class="eyebrow">Werkwijze</span>
+      <h2>Zes heldere stappen. Klik op een stap voor de uitleg.</h2>
+    </div>
+    <div class="process-tabs reveal" data-process-tabs>
+      <div class="process-tabs__list" role="tablist" aria-label="Stappen in de werkwijze">
+        <button type="button" role="tab" aria-selected="true" aria-controls="step-panel-1" id="step-tab-1" tabindex="0"><span>1</span>Aanvraag</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-2" id="step-tab-2" tabindex="-1"><span>2</span>Kennismaking</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-3" id="step-tab-3" tabindex="-1"><span>3</span>Voorstel</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-4" id="step-tab-4" tabindex="-1"><span>4</span>Voorbereiding</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-5" id="step-tab-5" tabindex="-1"><span>5</span>Start</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-6" id="step-tab-6" tabindex="-1"><span>6</span>Begeleiding</button>
+      </div>
+      <div class="process-tabs__panels">
+        <article role="tabpanel" id="step-panel-1" aria-labelledby="step-tab-1"><span>Stap 1</span><h3>We brengen het werk in kaart.</h3><p>We bespreken functie, ploeg, uren, locatie, startmoment, taal en wat iemand nodig heeft om goed mee te draaien. Zo zoeken we niet op een te algemeen profiel.</p></article>
+        <article role="tabpanel" id="step-panel-2" aria-labelledby="step-tab-2" hidden><span>Stap 2</span><h3>We leren uw bedrijf kennen.</h3><p>Een rondleiding of gesprek op locatie geeft vaak meer informatie dan een vacaturetekst. We letten op tempo, begeleiding, veiligheid en teamsamenstelling.</p></article>
+        <article role="tabpanel" id="step-panel-3" aria-labelledby="step-tab-3" hidden><span>Stap 3</span><h3>U ontvangt een onderbouwd voorstel.</h3><p>We delen alleen relevante werkgegevens en leggen uit waarom de kandidaat past. Gevoelige persoonsgegevens blijven afgeschermd.</p></article>
+        <article role="tabpanel" id="step-panel-4" aria-labelledby="step-tab-4" hidden><span>Stap 4</span><h3>We maken de start praktisch rond.</h3><p>Planning, bereikbaarheid, instructies en benodigde documenten worden gecontroleerd. De payrollpartner verzorgt de formele arbeids- en salarisafspraken.</p></article>
+        <article role="tabpanel" id="step-panel-5" aria-labelledby="step-tab-5" hidden><span>Stap 5</span><h3>De eerste werkdag is voorbereid.</h3><p>Iedereen weet waar, wanneer en bij wie hij moet zijn. We nemen kort contact op en controleren of de start volgens afspraak verloopt.</p></article>
+        <article role="tabpanel" id="step-panel-6" aria-labelledby="step-tab-6" hidden><span>Stap 6</span><h3>We blijven bereikbaar.</h3><p>We volgen de plaatsing, plannen evaluaties en pakken vragen vroeg op. Uren worden door werkgever én werknemer bevestigd voordat ze naar payroll gaan.</p></article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--compact">
+  <div class="shell cta-band reveal">
+    <div><span class="eyebrow eyebrow--light">Direct overleggen?</span><h2>Leg uw personeelsvraag aan ons voor.</h2></div>
+    <a class="button button--light" href="mailto:contact@humanpotentials.nl">Mail Human Potentials</a>
+  </div>
+</section>
+{% endblock %}

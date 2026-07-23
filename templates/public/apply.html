@@ -1,0 +1,41 @@
+{% extends "public/base.html" %}
+{% block title %}Aanmelden voor werk · Human Potentials{% endblock %}
+{% block content %}
+<section class="form-page">
+  <div class="shell form-page__grid">
+    <div class="form-page__intro reveal">
+      <a class="back-link" href="{% url 'public_workers' %}">← Terug naar werkzoekenden</a>
+      <span class="eyebrow">Aanmelden voor werk</span>
+      <h1>Vertel ons kort wat bij jou past.</h1>
+      <p class="lead">Met deze informatie kunnen we een eerste gesprek voorbereiden. Je zit nergens aan vast.</p>
+      <div class="privacy-card">
+        <strong>Goed om te weten</strong>
+        <p>Dit formulier verstuurt nog niets naar onze database. Na de controle opent je eigen e-mailprogramma met een samenvatting. Je bepaalt zelf of je die verzendt.</p>
+      </div>
+    </div>
+    <form class="application-form reveal" id="jobseeker-form" method="post">
+      {% csrf_token %}
+      <div class="form-grid">
+        <label class="form-span">Volledige naam<input name="name" type="text" autocomplete="name" required></label>
+        <label>Telefoonnummer<input name="phone" type="tel" autocomplete="tel" required></label>
+        <label>Woonplaats<input name="city" type="text" autocomplete="address-level2" required></label>
+        <label class="form-span">Beschikbaar vervoersmiddel<select name="transport" required><option value="">Kies jouw vervoer</option><option>Auto</option><option>Fatbike</option><option>Fiets</option><option>Geen eigen vervoer</option></select></label>
+        <label>Beschikbaar per<input name="available_from" type="date" required></label>
+        <label>Uren per week<input name="hours" type="number" min="4" max="60" required></label>
+        <label class="form-span">Gewenste sector<select name="sector" required><option value="">Kies een sector</option><option>Productie</option><option>Logistiek</option><option>Verpakking</option><option>Food</option><option>Anders</option></select></label>
+        <label class="form-span">Ervaring<textarea name="experience" rows="5" placeholder="Vertel kort welk werk je eerder hebt gedaan." required></textarea></label>
+      </div>
+      <label class="consent-check"><input name="consent" type="checkbox" required><span>Ik begrijp dat ik mijn gegevens zelf per e-mail verstuur en dat Human Potentials contact met mij mag opnemen over werk.</span></label>
+      <button class="button button--primary button--wide" type="submit">Controleer mijn aanmelding</button>
+      <div class="checker-result" id="application-result" hidden aria-live="polite">
+        <span class="result-icon" aria-hidden="true">✓</span>
+        <div>
+          <h3>Je aanmelding staat klaar.</h3>
+          <p id="application-ready-copy">Klik hieronder om je e-mailprogramma te openen. Controleer de samenvatting en verstuur de e-mail zelf.</p>
+          <a class="button button--primary" id="application-email" href="mailto:contact@humanpotentials.nl">Open mijn e-mail</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

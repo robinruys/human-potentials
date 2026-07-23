@@ -545,12 +545,19 @@ FA.update({
 
 CATALOGUES = {"en": EN, "ar": AR, "uk": UK, "so": SO, "fa": FA}
 
+from .public_translations import PUBLIC_UI
+
+for language_code, phrases in PUBLIC_UI.items():
+    CATALOGUES[language_code].update(phrases)
+
 
 def translate_ui(text, language):
     if language == "nl":
         return text
     catalogue = CATALOGUES.get(language, {})
     translated = catalogue.get(text)
+    if not translated and language != "en":
+        translated = CATALOGUES["en"].get(text)
     if translated:
         return translated
     if text.endswith(":") and text[:-1] in catalogue:

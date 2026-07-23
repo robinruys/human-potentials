@@ -10,7 +10,7 @@ from .ui_translations import translate_ui
 
 
 TEXT_NODE = re.compile(r">([^<>]+)<")
-TRANSLATABLE_ATTRIBUTE = re.compile(r'(?P<name>placeholder|aria-label|title)="(?P<value>[^"]+)"')
+TRANSLATABLE_ATTRIBUTE = re.compile(r'(?P<name>placeholder|aria-label|title|alt)="(?P<value>[^"]+)"')
 
 
 class UITranslationMiddleware:
@@ -110,7 +110,21 @@ class UITranslationMiddleware:
 
 
 class TwoFactorRequiredMiddleware:
-    exempt_names = {"home", "login", "logout", "two_factor_setup", "two_factor_verify", "accept_invitation", "health", "set_language"}
+    exempt_names = {
+        "home",
+        "public_employers",
+        "public_workers",
+        "public_apply",
+        "public_about",
+        "public_contact",
+        "login",
+        "logout",
+        "two_factor_setup",
+        "two_factor_verify",
+        "accept_invitation",
+        "health",
+        "set_language",
+    }
 
     def __init__(self, get_response):
         self.get_response = get_response

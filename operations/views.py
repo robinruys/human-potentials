@@ -86,6 +86,26 @@ def home(request):
     return render(request, "public/home.html")
 
 
+def public_employers(request):
+    return render(request, "public/employers.html")
+
+
+def public_workers(request):
+    return render(request, "public/workers.html")
+
+
+def public_apply(request):
+    return render(request, "public/apply.html")
+
+
+def public_about(request):
+    return render(request, "public/about.html")
+
+
+def public_contact(request):
+    return render(request, "public/contact.html")
+
+
 def health(request):
     return HttpResponse("ok", content_type="text/plain")
 

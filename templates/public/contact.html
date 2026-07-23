@@ -1,0 +1,21 @@
+{% extends "public/base.html" %}
+{% block title %}Contact · Human Potentials{% endblock %}
+{% block content %}
+<section class="contact-page">
+  <div class="shell contact-page__grid">
+    <div class="reveal">
+      <span class="eyebrow">Contact</span>
+      <h1>Even overleggen werkt vaak het snelst.</h1>
+      <p class="lead">Heeft u personeel nodig, wilt u werk vinden of heeft u een vraag over een lopende plaatsing? Stuur ons een e-mail. We nemen persoonlijk contact op.</p>
+      <a class="contact-mail" href="mailto:contact@humanpotentials.nl"><span aria-hidden="true">@</span><div><small>E-mail</small><strong>contact@humanpotentials.nl</strong></div></a>
+      <p class="response-note">We streven ernaar om op werkdagen binnen één werkdag te reageren.</p>
+    </div>
+    <aside class="contact-choice reveal">
+      <span class="eyebrow">Waarmee kunnen we helpen?</span>
+      <a href="{% url 'public_employers' %}#personeelscheck"><span>Voor werkgevers</span><strong>Doe de personeelscheck</strong><i>→</i></a>
+      <a href="{% url 'public_apply' %}"><span>Voor werkzoekenden</span><strong>Meld je aan voor werk</strong><i>→</i></a>
+      <a href="{% url 'login' %}"><span>Al een account?</span><strong>Ga naar het portaal</strong><i>→</i></a>
+    </aside>
+  </div>
+</section>
+{% endblock %}
