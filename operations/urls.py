@@ -1,4 +1,5 @@
 from django.contrib.auth import views as auth_views
+from django.conf import settings
 from django.urls import path, reverse_lazy
 
 from . import views
@@ -21,6 +22,7 @@ urlpatterns = [
             template_name="accounts/password_reset_form.html",
             email_template_name="accounts/password_reset_email.txt",
             subject_template_name="accounts/password_reset_subject.txt",
+            from_email=settings.ACCOUNTS_FROM_EMAIL,
             success_url=reverse_lazy("password_reset_done"),
         ),
         name="password_reset",
@@ -42,6 +44,7 @@ urlpatterns = [
     path("beheer/accounts/", views.invitations, name="invitations"),
     path("beheer/accounts/<int:pk>/status/", views.account_toggle_active, name="account_toggle_active"),
     path("beheer/accounts/<int:pk>/2fa-reset/", views.account_reset_2fa, name="account_reset_2fa"),
+    path("beheer/accounts/<int:pk>/verwijderen/", views.account_delete, name="account_delete"),
     path("beheer/aanvragen/", views.admin_requests, name="admin_requests"),
     path("beheer/plaatsing/nieuw/", views.placement_form, name="placement_create"),
     path("beheer/plaatsing/nieuw/<int:request_pk>/", views.placement_form, name="placement_create_for_request"),
@@ -56,11 +59,15 @@ urlpatterns = [
     path("beheer/payroll/<int:pk>/<str:format>/", views.payroll_export_download, name="payroll_export_download"),
     path("beheer/auditlog/", views.audit_logs, name="audit_logs"),
     path("intercedent/", views.intercedent_dashboard, name="intercedent_dashboard"),
+    path("intercedent/agenda/", views.intercedent_agenda, name="intercedent_agenda"),
+    path("intercedent/agenda/<int:pk>/afronden/", views.intercedent_action_complete, name="intercedent_action_complete"),
+    path("intercedent/verzuim/<int:pk>/opvolgen/", views.intercedent_absence_followup, name="intercedent_absence_followup"),
     path("intercedent/kandidaten/", views.intercedent_candidates, name="intercedent_candidates"),
     path("intercedent/kandidaten/<int:pk>/", views.intercedent_candidate_detail, name="intercedent_candidate_detail"),
     path("intercedent/kandidaten/<int:pk>/wijzigen/", views.intercedent_candidate_edit, name="intercedent_candidate_edit"),
     path("intercedent/kandidaten/<int:pk>/document/", views.intercedent_candidate_document, name="intercedent_candidate_document"),
     path("intercedent/kandidaten/<int:pk>/contactmoment/", views.intercedent_candidate_interaction, name="intercedent_candidate_interaction"),
+    path("intercedent/kandidaten/<int:pk>/actie/", views.intercedent_candidate_action, name="intercedent_candidate_action"),
     path("intercedent/klanten/", views.intercedent_customers, name="intercedent_customers"),
     path("intercedent/klanten/nieuw/", views.intercedent_customer_form, name="intercedent_customer_create"),
     path("intercedent/klanten/<int:pk>/wijzigen/", views.intercedent_customer_form, name="intercedent_customer_edit"),
@@ -81,6 +88,7 @@ urlpatterns = [
     path("werkgever/verzuim/", views.employer_absence, name="employer_absence"),
     path("werkgever/documenten/", views.employer_documents, name="employer_documents"),
     path("werknemer/", views.employee_dashboard, name="employee_dashboard"),
+    path("werknemer/profiel/", views.employee_profile, name="employee_profile"),
     path("werknemer/planning/", views.employee_schedule, name="employee_schedule"),
     path("werknemer/uren/", views.employee_hours, name="employee_hours"),
     path("werknemer/uren/<int:pk>/<str:action>/", views.employee_time_action, name="employee_time_action"),
@@ -88,6 +96,7 @@ urlpatterns = [
     path("werknemer/verlof/", views.employee_leave, name="employee_leave"),
     path("werknemer/verlof/<int:pk>/intrekken/", views.employee_leave_cancel, name="employee_leave_cancel"),
     path("werknemer/documenten/", views.employee_documents, name="employee_documents"),
+    path("meldingen/<int:pk>/", views.notification_open, name="notification_open"),
     path("documenten/<int:pk>/download/", views.document_download, name="document_download"),
     path("documenten/<int:pk>/ondertekenen/", views.document_sign, name="document_sign"),
 ]

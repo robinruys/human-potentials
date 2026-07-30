@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="nl"><body style="margin:0;background:#f1f5f7;font-family:Arial,sans-serif;color:#172934">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:30px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#fff;border:1px solid #d7e0e5;border-radius:14px"><tr><td style="padding:32px">
+<div style="font-size:23px;font-weight:700;color:#244d68">human <span style="color:#172934">potentials</span></div>
+<h1 style="font-size:26px;margin:28px 0 10px">Nieuwe planning</h1>
+<p>Hallo {{ user.first_name|default:user.display_name }}, er {% if shifts|length == 1 %}is een nieuwe dienst{% else %}zijn nieuwe diensten{% endif %} voor u ingepland.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{% for shift in shifts %}<tr><td style="padding:12px 0;border-bottom:1px solid #e6ecef"><strong>{{ shift.starts_at|date:"d-m-Y H:i" }}–{{ shift.ends_at|date:"H:i" }}</strong><br><span style="color:#667985">{{ shift.placement.organization.name }} · {{ shift.placement.work_location }}</span></td></tr>{% endfor %}</table>
+{% if additional_count %}<p>Daarnaast staan nog {{ additional_count }} diensten in het portaal.</p>{% endif %}
+<p style="margin-top:24px"><a href="{{ schedule_url }}" style="display:inline-block;padding:13px 20px;background:#244d68;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Planning bekijken</a></p>
+</td></tr></table></td></tr></table></body></html>

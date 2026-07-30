@@ -1,20 +1,20 @@
 {% extends 'base.html' %}
 {% block title %}Intercedent{% endblock %}{% block page_title %}Werkoverzicht{% endblock %}
-{% block page_subtitle %}Kandidaten, klanten, vacatures en matching in één werkstroom{% endblock %}
+{% block page_subtitle %}Kandidaten, klanten en dagelijkse actiepunten in één overzicht{% endblock %}
 {% block content %}
 <div class="metric-grid">
   <article class="metric"><span>Nieuw & intake</span><strong>{{ new_candidates }}</strong></article>
   <article class="metric"><span>Beschikbare kandidaten</span><strong>{{ available_candidates }}</strong></article>
-  <article class="metric"><span>Open vacatures</span><strong>{{ open_vacancies }}</strong></article>
-  <article class="metric"><span>Actieve klanten</span><strong>{{ active_customers }}</strong></article>
+  <article class="metric"><span>Vandaag te doen</span><strong>{{ today_actions }}</strong></article>
+  <article class="metric"><span>Te laat</span><strong{% if overdue_actions %} class="metric-alert"{% endif %}>{{ overdue_actions }}</strong></article>
 </div>
 {% if pending_leave %}<div class="callout action-callout"><div><strong>{{ pending_leave }} verlofaanvraag{{ pending_leave|pluralize:"en" }} wacht{{ pending_leave|pluralize:"en" }} op beoordeling</strong><p>Controleer bezetting en bestaande diensten voordat u beslist.</p></div><a class="button button-primary" href="{% url 'leave_requests_review' %}">Beoordelen</a></div>{% endif %}
 <div class="dashboard-grid">
-  <section class="panel"><div class="panel-header"><div><h2>Recent bijgewerkte kandidaten</h2><p>Open het dossier of wijzig de ATS-status</p></div><a class="button button-small" href="{% url 'intercedent_candidates' %}">Alle kandidaten</a></div><div class="compact-list">
-    {% for profile in recent_candidates %}<a class="list-row row-link" href="{% url 'intercedent_candidate_detail' profile.pk %}"><div><strong>{{ profile.user.display_name }}</strong><p>{{ profile.city }} · {{ profile.desired_sector }}</p></div><span class="status">{{ profile.get_status_display }}</span></a>{% empty %}<div class="empty">Nog geen kandidaten.</div>{% endfor %}
+  <section class="panel"><div class="panel-header"><div><h2>Mijn agenda</h2><p>Verzuim, begeleiding en klantopvolging</p></div><a class="button button-small" href="{% url 'intercedent_agenda' %}">Volledige agenda</a></div><div class="compact-list">
+    {% for item in follow_ups %}<a class="list-row row-link" href="{% if item.absence_report_id %}{% url 'intercedent_absence_followup' item.absence_report_id %}{% else %}{% url 'intercedent_agenda' %}{% endif %}"><div><strong>{{ item.title }}</strong><p>{% if item.employee %}{{ item.employee.user.display_name }}{% elif item.organization %}{{ item.organization.name }}{% endif %} · {{ item.due_at|date:'d-m H:i' }}</p></div><span class="status orange">Open</span></a>{% empty %}<div class="empty">Geen openstaande acties voor vandaag.</div>{% endfor %}
   </div></section>
-  <section class="panel"><div class="panel-header"><div><h2>Opvolging nodig</h2><p>CRM-contactmomenten met een verlopen opvolgdatum</p></div></div><div class="compact-list">
-    {% for item in follow_ups %}<div class="list-row"><div><strong>{{ item.subject }}</strong><p>{% if item.organization %}{{ item.organization.name }}{% else %}{{ item.employee.user.display_name }}{% endif %} · {{ item.follow_up_at|date:'d-m H:i' }}</p></div><span class="status orange">Open</span></div>{% empty %}<div class="empty">Geen openstaande opvolging.</div>{% endfor %}
+  <section class="panel"><div class="panel-header"><div><h2>Recent bijgewerkte kandidaten</h2><p>Open het dossier of wijzig de ATS-status</p></div><a class="button button-small" href="{% url 'intercedent_candidates' %}">ATS openen</a></div><div class="compact-list">
+    {% for profile in recent_candidates %}<a class="list-row row-link" href="{% url 'intercedent_candidate_detail' profile.pk %}"><div><strong>{{ profile.user.display_name }}</strong><p>{{ profile.city }} · {{ profile.desired_sector }}</p></div><span class="status">{{ profile.get_status_display }}</span></a>{% empty %}<div class="empty">Nog geen kandidaten.</div>{% endfor %}
   </div></section>
 </div>
 {% endblock %}

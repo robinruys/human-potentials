@@ -1,19 +1,26 @@
 import csv
 import hashlib
 import io
-from datetime import datetime, timedelta
+import logging
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
+from django.template.loader import render_to_string
 from django.utils import timezone
 from openpyxl import Workbook
 
 from .models import (
+    ActionItem,
+    AbsenceReport,
     AuditLog,
+    Document,
     EmployeeProfile,
+    Notification,
     PayrollExport,
     PayrollExportItem,
     Placement,
@@ -22,6 +29,9 @@ from .models import (
     TimeEntry,
     User,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def client_ip(request):
@@ -66,6 +76,18 @@ def _shift_conflicts(*, placement, starts_at, ends_at):
     ).exists()
 
 
+def ensure_time_entry(shift):
+    entry, _ = TimeEntry.objects.get_or_create(
+        shift=shift,
+        defaults={
+            "actual_start": shift.starts_at,
+            "actual_end": shift.ends_at,
+            "break_minutes": shift.break_minutes,
+        },
+    )
+    return entry
+
+
 @transaction.atomic
 def create_shifts_from_form(*, form, created_by):
     """Create one shift or a bounded weekday recurrence from a valid ShiftForm."""
@@ -76,6 +98,7 @@ def create_shifts_from_form(*, form, created_by):
         if _shift_conflicts(placement=template.placement, starts_at=template.starts_at, ends_at=template.ends_at):
             raise ValidationError("Deze werknemer heeft op dit tijdstip al een dienst.")
         template.save()
+        ensure_time_entry(template)
         return [template], 0
 
     local_start = timezone.localtime(template.starts_at)
@@ -98,17 +121,17 @@ def create_shifts_from_form(*, form, created_by):
             if duplicate or conflict:
                 skipped += 1
             else:
-                created.append(
-                    Shift.objects.create(
-                        placement=template.placement,
-                        starts_at=starts_at,
-                        ends_at=ends_at,
-                        break_minutes=template.break_minutes,
-                        status=Shift.Status.PLANNED,
-                        created_by=created_by,
-                        notes=template.notes,
-                    )
+                shift = Shift.objects.create(
+                    placement=template.placement,
+                    starts_at=starts_at,
+                    ends_at=ends_at,
+                    break_minutes=template.break_minutes,
+                    status=Shift.Status.PLANNED,
+                    created_by=created_by,
+                    notes=template.notes,
                 )
+                ensure_time_entry(shift)
+                created.append(shift)
         current += timedelta(days=1)
     if not created:
         raise ValidationError("Er konden geen nieuwe diensten worden gemaakt. Controleer de gekozen dagen en bestaande planning.")
@@ -156,6 +179,210 @@ def synchronize_placement(*, placement, previous_staff_request_id=None):
     _synchronize_staff_request(placement.staff_request_id)
     if previous_staff_request_id and previous_staff_request_id != placement.staff_request_id:
         _synchronize_staff_request(previous_staff_request_id)
+    ensure_placement_checkins(placement=placement)
+
+
+def _send_email(*, subject, text_template, html_template, context, recipients):
+    recipients = sorted({email.strip().lower() for email in recipients if email and email.strip()})
+    if not recipients:
+        return False
+    try:
+        email = EmailMultiAlternatives(
+            subject=subject,
+            body=render_to_string(text_template, context),
+            from_email=settings.ACCOUNTS_FROM_EMAIL,
+            to=recipients,
+        )
+        if html_template:
+            email.attach_alternative(render_to_string(html_template, context), "text/html")
+        email.send(fail_silently=False)
+        return True
+    except Exception:
+        logger.exception("Portaalmail kon niet worden verzonden: %s", subject)
+        return False
+
+
+def notify_new_shifts(*, shifts, schedule_url):
+    shifts = list(shifts)
+    if not shifts:
+        return None
+    user = shifts[0].placement.employee.user
+    first_shift = min(shifts, key=lambda item: item.starts_at)
+    last_shift = max(shifts, key=lambda item: item.starts_at)
+    count = len(shifts)
+    title = "Nieuwe dienst ingepland" if count == 1 else f"{count} nieuwe diensten ingepland"
+    if count == 1:
+        message = f"{timezone.localtime(first_shift.starts_at):%d-%m-%Y %H:%M} bij {first_shift.placement.organization.name}."
+    else:
+        message = (
+            f"Van {timezone.localtime(first_shift.starts_at):%d-%m-%Y} tot "
+            f"{timezone.localtime(last_shift.starts_at):%d-%m-%Y} bij {first_shift.placement.organization.name}."
+        )
+    notification = Notification.objects.create(
+        recipient=user,
+        kind=Notification.Kind.SHIFT_CREATED,
+        title=title,
+        message=message,
+        link="/werknemer/planning/",
+    )
+    sent = _send_email(
+        subject=f"Human Potentials - {title.lower()}",
+        text_template="emails/shift_created.txt",
+        html_template="emails/shift_created.html",
+        context={
+            "user": user,
+            "shifts": shifts[:12],
+            "additional_count": max(0, count - 12),
+            "schedule_url": schedule_url,
+        },
+        recipients=[user.email],
+    )
+    if sent:
+        notification.emailed_at = timezone.now()
+        notification.save(update_fields=["emailed_at", "updated_at"])
+    return notification
+
+
+def notify_hours_disputed(*, entry, hours_url):
+    organization = entry.shift.placement.organization
+    recipients = User.objects.filter(
+        role=User.Role.EMPLOYER,
+        organization=organization,
+        is_active=True,
+    )
+    title = f"Uren betwist door {entry.shift.placement.employee.user.display_name}"
+    for account in recipients:
+        Notification.objects.create(
+            recipient=account,
+            kind=Notification.Kind.HOURS_DISPUTED,
+            title=title,
+            message=f"Dienst van {timezone.localtime(entry.shift.starts_at):%d-%m-%Y}. Controleer de tijden en pauze.",
+            link=hours_url,
+        )
+
+
+def notify_invoice_ready(*, document, documents_url):
+    if document.category != Document.Category.INVOICE or not document.organization_id:
+        return
+    accounts = list(
+        User.objects.filter(
+            role=User.Role.EMPLOYER,
+            organization=document.organization,
+            is_active=True,
+        )
+    )
+    notifications = [
+        Notification(
+            recipient=account,
+            kind=Notification.Kind.INVOICE_READY,
+            title="Nieuwe factuur beschikbaar",
+            message=f"{document.title} staat klaar in Contracten & documenten.",
+            link="/werkgever/documenten/",
+        )
+        for account in accounts
+    ]
+    created_notifications = Notification.objects.bulk_create(notifications)
+    email_addresses = [account.email for account in accounts]
+    email_addresses.append(document.organization.contact_email)
+    sent = _send_email(
+        subject=f"Human Potentials - nieuwe factuur: {document.title}",
+        text_template="emails/invoice_ready.txt",
+        html_template="emails/invoice_ready.html",
+        context={"document": document, "documents_url": documents_url},
+        recipients=email_addresses,
+    )
+    if sent:
+        Notification.objects.filter(
+            pk__in=[notification.pk for notification in created_notifications],
+        ).update(emailed_at=timezone.now())
+
+
+def responsible_intercedent(*, organization, fallback=None):
+    if organization.assigned_intercedent_id and organization.assigned_intercedent.is_active:
+        return organization.assigned_intercedent
+    if fallback and fallback.is_active and fallback.role in {User.Role.INTERCEDENT, User.Role.ADMIN}:
+        return fallback
+    return (
+        User.objects.filter(role=User.Role.INTERCEDENT, is_active=True).order_by("last_name", "first_name").first()
+        or User.objects.filter(role=User.Role.ADMIN, is_active=True).order_by("pk").first()
+    )
+
+
+def _due_at(day):
+    return timezone.make_aware(datetime.combine(day, time(9, 0)), timezone.get_current_timezone())
+
+
+def ensure_placement_checkins(*, placement, created_by=None):
+    if (
+        placement.status == Placement.Status.ENDED
+        or placement.contract_status != Placement.ContractStatus.SIGNED
+    ):
+        placement.action_items.filter(auto_generated=True, status=ActionItem.Status.OPEN).update(
+            status=ActionItem.Status.CANCELLED,
+            updated_at=timezone.now(),
+        )
+        return []
+    assigned_to = responsible_intercedent(organization=placement.organization, fallback=created_by)
+    if not assigned_to:
+        return []
+    horizon = min(placement.end_date or placement.start_date + timedelta(days=365), placement.start_date + timedelta(days=365))
+    schedule = [
+        (ActionItem.Kind.START_CHECK, placement.start_date, "Startcheck"),
+        (ActionItem.Kind.FIRST_WEEK_CHECK, placement.start_date + timedelta(days=7), "Eerste-weekcheck"),
+    ]
+    check_day = placement.start_date + timedelta(days=30)
+    check_number = 1
+    while check_day <= horizon:
+        schedule.append((ActionItem.Kind.THIRTY_DAY_CHECK, check_day, f"30-dagencheck {check_number}"))
+        check_day += timedelta(days=30)
+        check_number += 1
+    created = []
+    for kind, due_day, label in schedule:
+        if due_day > horizon:
+            continue
+        item, was_created = ActionItem.objects.get_or_create(
+            dedupe_key=f"placement:{placement.pk}:{kind}:{due_day.isoformat()}",
+            defaults={
+                "kind": kind,
+                "title": f"{label}: {placement.employee.user.display_name}",
+                "description": f"Begeleidingsmoment voor de plaatsing bij {placement.organization.name}.",
+                "due_at": _due_at(due_day),
+                "assigned_to": assigned_to,
+                "employee": placement.employee,
+                "organization": placement.organization,
+                "placement": placement,
+                "created_by": created_by,
+                "auto_generated": True,
+            },
+        )
+        if was_created:
+            created.append(item)
+    return created
+
+
+def ensure_absence_follow_up(*, report, created_by=None):
+    assigned_to = responsible_intercedent(organization=report.placement.organization, fallback=created_by)
+    if not assigned_to:
+        return None
+    duration = report.expected_duration_days or 2
+    due_day = report.first_day + timedelta(days=min(duration - 1, 2))
+    item, _ = ActionItem.objects.get_or_create(
+        dedupe_key=f"absence:{report.pk}:first-follow-up",
+        defaults={
+            "kind": ActionItem.Kind.ABSENCE_FOLLOW_UP,
+            "title": f"Verzuim opvolgen: {report.employee.user.display_name}",
+            "description": "Neem praktisch contact op zonder medische gegevens vast te leggen.",
+            "due_at": _due_at(due_day),
+            "assigned_to": assigned_to,
+            "employee": report.employee,
+            "organization": report.placement.organization,
+            "placement": report.placement,
+            "absence_report": report,
+            "created_by": created_by,
+            "auto_generated": True,
+        },
+    )
+    return item
 
 
 def _safe_text(value):

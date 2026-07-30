@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import AbstractUser
@@ -389,12 +390,23 @@ class AbsenceReport(TimeStampedModel):
     placement = models.ForeignKey(Placement, on_delete=models.PROTECT, related_name="absence_reports")
     reported_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="reported_absences")
     first_day = models.DateField()
-    expected_return = models.DateField(null=True, blank=True)
+    expected_duration_days = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+        help_text="Praktische inschatting in dagen; leg geen medische informatie vast.",
+    )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REPORTED)
     operational_note = models.CharField(max_length=300, blank=True, help_text="Leg geen medische details vast.")
 
     class Meta:
         ordering = ["-first_day"]
+
+    @property
+    def expected_return_date(self):
+        if not self.expected_duration_days:
+            return None
+        return self.first_day + timedelta(days=self.expected_duration_days - 1)
 
 
 class Availability(TimeStampedModel):
@@ -474,6 +486,74 @@ class CRMInteraction(TimeStampedModel):
         return f"{self.get_kind_display()} · {subject}"
 
 
+class ActionItem(TimeStampedModel):
+    class Kind(models.TextChoices):
+        START_CHECK = "start_check", "Startcheck"
+        FIRST_WEEK_CHECK = "first_week_check", "Eerste-weekcheck"
+        THIRTY_DAY_CHECK = "thirty_day_check", "30-dagencheck"
+        ABSENCE_FOLLOW_UP = "absence_follow_up", "Verzuimopvolging"
+        GUIDANCE = "guidance", "Begeleidingsmoment"
+        CUSTOMER_FOLLOW_UP = "customer_follow_up", "Klantopvolging"
+        OTHER = "other", "Overige actie"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        COMPLETED = "completed", "Afgerond"
+        CANCELLED = "cancelled", "Geannuleerd"
+
+    kind = models.CharField(max_length=30, choices=Kind.choices)
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    due_at = models.DateTimeField(db_index=True)
+    assigned_to = models.ForeignKey(User, on_delete=models.PROTECT, related_name="assigned_action_items")
+    employee = models.ForeignKey(EmployeeProfile, on_delete=models.CASCADE, null=True, blank=True, related_name="action_items")
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, null=True, blank=True, related_name="action_items")
+    placement = models.ForeignKey(Placement, on_delete=models.CASCADE, null=True, blank=True, related_name="action_items")
+    absence_report = models.ForeignKey(AbsenceReport, on_delete=models.CASCADE, null=True, blank=True, related_name="action_items")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="created_action_items")
+    auto_generated = models.BooleanField(default=False)
+    dedupe_key = models.CharField(max_length=180, null=True, blank=True, unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, db_index=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completion_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["due_at", "created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(employee__isnull=False) | models.Q(organization__isnull=False),
+                name="action_item_has_subject",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.due_at:%d-%m-%Y}"
+
+
+class Notification(TimeStampedModel):
+    class Kind(models.TextChoices):
+        SHIFT_CREATED = "shift_created", "Nieuwe dienst"
+        HOURS_DISPUTED = "hours_disputed", "Uren betwist"
+        INVOICE_READY = "invoice_ready", "Factuur beschikbaar"
+        GENERAL = "general", "Algemeen"
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=30, choices=Kind.choices, default=Kind.GENERAL, db_index=True)
+    title = models.CharField(max_length=180)
+    message = models.CharField(max_length=500)
+    link = models.CharField(max_length=300, blank=True)
+    emailed_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["recipient", "read_at", "-created_at"])]
+
+    @property
+    def is_unread(self):
+        return self.read_at is None
+
+
 def document_upload_path(instance, filename):
     owner = instance.employee_id or instance.organization_id or "general"
     return f"documents/{instance.category}/{owner}/{timezone.now():%Y/%m}/{filename}"
@@ -488,6 +568,7 @@ class Document(TimeStampedModel):
         WORK_AUTHORIZATION = "work_authorization", "Werkvergunning / TWV"
         W_DOCUMENT_FRONT = "w_document_front", "W-/verblijfsdocument voorzijde"
         W_DOCUMENT_BACK = "w_document_back", "W-/verblijfsdocument achterzijde"
+        INVOICE = "invoice", "Factuur"
         EMPLOYEE_UPLOAD = "employee_upload", "Document werknemer"
         OTHER = "other", "Overig"
 

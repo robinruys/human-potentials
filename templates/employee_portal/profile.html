@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}Mijn profiel{% endblock %}{% block page_title %}Mijn profiel{% endblock %}
+{% block page_subtitle %}Controleer en wijzig uw contact-, adres- en inzetgegevens{% endblock %}
+{% block content %}
+<div class="callout"><strong>Uw persoonsgegevens</strong><p>Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.</p></div>
+<section class="panel form-panel section-gap"><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><button class="button button-primary" type="submit">Profiel opslaan</button></div></form></section>
+{% endblock %}

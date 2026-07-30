@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from .models import (
+    ActionItem,
     AbsenceReport,
     AccountInvitation,
     AuditLog,
@@ -11,6 +12,7 @@ from .models import (
     DocumentSignature,
     EmployeeProfile,
     LeaveRequest,
+    Notification,
     Organization,
     OrganizationBranch,
     OrganizationContact,
@@ -58,6 +60,7 @@ class TimeEntryAdmin(admin.ModelAdmin):
 
 
 admin.site.register([
+    ActionItem,
     AbsenceReport,
     AccountInvitation,
     AuditLog,
@@ -67,6 +70,7 @@ admin.site.register([
     DocumentSignature,
     PayrollExport,
     LeaveRequest,
+    Notification,
     OrganizationBranch,
     OrganizationContact,
     Shift,

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Account verwijderen{% endblock %}{% block page_title %}Account definitief verwijderen{% endblock %}
+{% block page_subtitle %}Deze handeling kan niet ongedaan worden gemaakt{% endblock %}
+{% block content %}
+<div class="danger-zone">
+  <h2>{{ account.display_name }}</h2>
+  <p>{{ account.email }} · {{ account.get_role_display }}</p>
+  <div class="callout"><strong>Let op</strong><p>Een account met uren, plaatsingen, documenten of andere wettelijk verplichte historie kan niet hard worden verwijderd. Blokkeer zo’n account en laat eerst de bewaartermijn beoordelen.</p></div>
+  <form method="post" class="form-panel">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><a class="button button-ghost" href="{% url 'invitations' %}">Annuleren</a><button class="button button-danger" type="submit">Definitief verwijderen</button></div></form>
+</div>
+{% endblock %}

@@ -12,10 +12,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
+    ActionItem,
+    AbsenceReport,
     AccountInvitation,
     Document,
     EmployeeProfile,
     LeaveRequest,
+    Notification,
     Organization,
     Placement,
     Shift,
@@ -25,7 +28,7 @@ from .models import (
     User,
 )
 from .security import encrypt_secret, verify_totp
-from .services import create_payroll_export
+from .services import create_payroll_export, ensure_placement_checkins
 
 
 def at(day, hour):
@@ -253,6 +256,163 @@ class PortalWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("password_reset_done"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("wachtwoord-herstellen", mail.outbox[0].body)
+        self.assertEqual(mail.outbox[0].from_email, "Human Potentials <accounts@humanpotentials.nl>")
+
+    def test_employee_can_view_and_update_own_profile(self):
+        self.client.force_login(self.employee_user)
+        response = self.client.post(
+            reverse("employee_profile"),
+            {
+                "first_name": "Robin",
+                "last_name": "Werknemer",
+                "email": self.employee_user.email,
+                "phone": "0612345678",
+                "address": "Werkstraat 1",
+                "postal_code": "2132AA",
+                "city": "Hoofddorp",
+                "transport": EmployeeProfile.Transport.BIKE,
+                "travel_radius_minutes": 45,
+                "reachability": "Overdag bereikbaar",
+                "desired_sector": "Productie",
+                "availability_notes": "Maandag tot vrijdag",
+                "current_password": "",
+            },
+        )
+        self.assertRedirects(response, reverse("employee_profile"))
+        self.employee.refresh_from_db()
+        self.employee_user.refresh_from_db()
+        self.assertEqual(self.employee.city, "Hoofddorp")
+        self.assertEqual(self.employee_user.phone, "0612345678")
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_new_shift_creates_employee_notification_and_email(self):
+        mail.outbox.clear()
+        work_day = timezone.localdate() + timedelta(days=7)
+        self.client.force_login(self.employer_a)
+        response = self.client.post(
+            reverse("employer_planning"),
+            {
+                "placement": self.placement.pk,
+                "starts_at": timezone.localtime(at(work_day, 8)).strftime("%Y-%m-%dT%H:%M"),
+                "ends_at": timezone.localtime(at(work_day, 16)).strftime("%Y-%m-%dT%H:%M"),
+                "break_minutes": 30,
+                "notes": "Nieuwe dienst",
+            },
+        )
+        self.assertRedirects(response, reverse("employer_planning"))
+        notification = Notification.objects.get(recipient=self.employee_user, kind=Notification.Kind.SHIFT_CREATED)
+        self.assertIsNotNone(notification.emailed_at)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("nieuwe dienst", mail.outbox[0].subject.lower())
+        self.client.force_login(self.employee_user)
+        self.assertContains(self.client.get(reverse("employee_dashboard")), "Nieuwe dienst ingepland")
+
+    def test_employee_can_dispute_before_employer_and_employer_can_correct(self):
+        entry = TimeEntry.objects.create(
+            shift=self.shift,
+            actual_start=self.shift.starts_at,
+            actual_end=self.shift.ends_at,
+            break_minutes=30,
+        )
+        self.client.force_login(self.employee_user)
+        response = self.client.post(
+            reverse("employee_time_action", args=[entry.pk, "dispute"]),
+            {"reason": "De eindtijd was 15:30"},
+        )
+        self.assertRedirects(response, reverse("employee_hours"))
+        entry.refresh_from_db()
+        self.assertEqual(entry.employer_approval, TimeEntry.Approval.DISPUTED)
+        self.assertTrue(Notification.objects.filter(recipient=self.employer_a, kind=Notification.Kind.HOURS_DISPUTED).exists())
+
+        self.client.force_login(self.employer_a)
+        page = self.client.get(reverse("employer_hours"))
+        self.assertContains(page, "De eindtijd was 15:30")
+        response = self.client.post(
+            reverse("employer_approve_shift", args=[self.shift.pk]),
+            {
+                "actual_start": timezone.localtime(self.shift.starts_at).strftime("%Y-%m-%dT%H:%M"),
+                "actual_end": timezone.localtime(self.shift.ends_at - timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M"),
+                "break_minutes": 30,
+            },
+        )
+        self.assertRedirects(response, reverse("employer_hours"))
+        entry.refresh_from_db()
+        self.assertEqual(entry.employer_approval, TimeEntry.Approval.APPROVED)
+        self.assertEqual(entry.employee_approval, TimeEntry.Approval.PENDING)
+        self.assertEqual(entry.employee_dispute_reason, "")
+
+    def test_absence_uses_duration_and_creates_follow_up(self):
+        self.client.force_login(self.employer_a)
+        response = self.client.post(
+            reverse("employer_absence"),
+            {
+                "placement": self.placement.pk,
+                "first_day": timezone.localdate().isoformat(),
+                "expected_duration_days": 7,
+                "operational_note": "Niet inzetbaar",
+            },
+        )
+        self.assertRedirects(response, reverse("employer_absence"))
+        report = AbsenceReport.objects.get(employee=self.employee)
+        self.assertEqual(report.expected_duration_days, 7)
+        self.assertEqual(report.expected_return_date, report.first_day + timedelta(days=6))
+        self.assertTrue(
+            ActionItem.objects.filter(
+                absence_report=report,
+                kind=ActionItem.Kind.ABSENCE_FOLLOW_UP,
+            ).exists()
+        )
+
+    def test_signed_placement_creates_automatic_guidance_schedule(self):
+        self.placement.contract_status = Placement.ContractStatus.SIGNED
+        self.placement.save(update_fields=["contract_status", "updated_at"])
+        created = ensure_placement_checkins(placement=self.placement, created_by=self.admin)
+        kinds = {item.kind for item in created}
+        self.assertIn(ActionItem.Kind.START_CHECK, kinds)
+        self.assertIn(ActionItem.Kind.FIRST_WEEK_CHECK, kinds)
+        self.assertIn(ActionItem.Kind.THIRTY_DAY_CHECK, kinds)
+        self.assertTrue(all(item.auto_generated for item in created))
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_admin_invoice_upload_notifies_employer(self):
+        mail.outbox.clear()
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("admin_documents"),
+            {
+                "title": "Factuur juli",
+                "category": Document.Category.INVOICE,
+                "visibility": Document.Visibility.EMPLOYER,
+                "employee": "",
+                "organization": self.org_a.pk,
+                "placement": "",
+                "expires_at": "",
+                "file": SimpleUploadedFile("factuur.pdf", b"%PDF-1.4 invoice", content_type="application/pdf"),
+            },
+        )
+        self.assertRedirects(response, reverse("admin_documents"))
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.employer_a,
+                kind=Notification.Kind.INVOICE_READY,
+            ).exists()
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_admin_can_hard_delete_unused_account(self):
+        unused = User.objects.create_user(
+            username="unused@example.nl",
+            email="unused@example.nl",
+            password=self.password,
+            role=User.Role.EMPLOYEE,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("account_delete", args=[unused.pk]),
+            {"confirmation": unused.email},
+        )
+        self.assertRedirects(response, reverse("invitations"))
+        self.assertFalse(User.objects.filter(pk=unused.pk).exists())
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -407,7 +567,7 @@ class PortalWorkflowTests(TestCase):
             ),
             (
                 self.intercedent,
-                ["intercedent_dashboard", "intercedent_candidates", "intercedent_customers", "intercedent_vacancies", "intercedent_matching", "leave_requests_review"],
+                ["intercedent_dashboard", "intercedent_agenda", "intercedent_candidates", "intercedent_customers", "intercedent_vacancies", "intercedent_matching", "leave_requests_review"],
             ),
             (
                 self.employer_a,
@@ -415,7 +575,7 @@ class PortalWorkflowTests(TestCase):
             ),
             (
                 self.employee_user,
-                ["employee_dashboard", "employee_schedule", "employee_leave", "employee_hours", "employee_availability", "employee_documents"],
+                ["employee_dashboard", "employee_profile", "employee_schedule", "employee_leave", "employee_hours", "employee_availability", "employee_documents"],
             ),
         ]
         for account, pages in role_pages:
@@ -524,7 +684,7 @@ class PortalWorkflowTests(TestCase):
         self.employee_user.refresh_from_db()
         self.assertEqual(self.employee_user.preferred_language, "so")
         page = self.client.get(reverse("employee_dashboard"))
-        self.assertContains(page, "Jadwalkaaga, fasaxaaga, saacadahaaga iyo dukumentiyadaada")
+        self.assertContains(page, "Jadwalkaaga, astaantaada, fasaxa, saacadaha iyo dukumentiyada")
         self.assertContains(page, '<html lang="so" dir="ltr">', html=False)
 
     def test_employee_weekdays_translate_in_every_language(self):

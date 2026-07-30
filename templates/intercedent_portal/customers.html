@@ -1,9 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}Klantenbeheer{% endblock %}{% block page_title %}Klantenbeheer{% endblock %}
-{% block page_subtitle %}CRM van eerste lead tot actieve opdrachtgever{% endblock %}
+{% block page_subtitle %}CRM van eerste lead tot actieve opdrachtgever, met een duidelijke volgende actie{% endblock %}
 {% block content %}
 <div class="section-toolbar"><h2>Organisaties</h2><a class="button button-primary" href="{% url 'intercedent_customer_create' %}">Klant toevoegen</a></div>
-<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Organisatie</th><th>CRM-fase</th><th>Primair contact</th><th>Sectoren</th><th>Tarief</th><th>Structuur</th><th></th></tr></thead><tbody>
-{% for customer in customers %}<tr><td><strong>{{ customer.name }}</strong><small>{{ customer.customer_code }} · {{ customer.city }}</small></td><td><span class="status">{{ customer.get_crm_stage_display }}</span></td><td>{{ customer.contact_name }}<small>{{ customer.contact_email }}</small></td><td>{{ customer.sectors|default:'Niet ingevuld' }}</td><td>uurloon × {{ customer.default_multiplier }}</td><td>{{ customer.contact_count }} contacten<small>{{ customer.branch_count }} vestigingen</small></td><td><a class="button button-small" href="{% url 'intercedent_customer_detail' customer.pk %}">Open CRM</a></td></tr>
-{% empty %}<tr><td colspan="7" class="empty">Nog geen klanten of leads.</td></tr>{% endfor %}</tbody></table></section>
+<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Organisatie</th><th>CRM-fase</th><th>Primair contact</th><th>Sectoren</th><th>Tarief</th><th>Volgende actie</th><th></th></tr></thead><tbody>
+{% for customer in customers %}
+<tr>
+  <td><strong>{{ customer.name }}</strong><small>{{ customer.customer_code }} · {{ customer.city }}</small></td>
+  <td><span class="status">{{ customer.get_crm_stage_display }}</span></td>
+  <td>{{ customer.contact_name }}<small>{{ customer.contact_email }}</small></td>
+  <td>{{ customer.sectors|default:'Niet ingevuld' }}</td>
+  <td>uurloon × {{ customer.default_multiplier }}</td>
+  <td>{% with item=customer.open_actions.0 %}{% if item %}<strong>{{ item.title }}</strong><small>{{ item.due_at|date:'d-m-Y H:i' }}</small>{% else %}<span class="status green">Geen open actie</span>{% endif %}{% endwith %}</td>
+  <td><a class="button button-small" href="{% url 'intercedent_customer_detail' customer.pk %}">Open CRM</a></td>
+</tr>
+{% empty %}<tr><td colspan="7" class="empty">Nog geen klanten of leads.</td></tr>{% endfor %}
+</tbody></table></section>
 {% endblock %}

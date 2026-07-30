@@ -1,0 +1,12 @@
+Hallo {{ user.first_name|default:user.display_name }},
+
+Er {% if shifts|length == 1 %}is een nieuwe dienst{% else %}zijn {{ shifts|length }} nieuwe diensten{% endif %} voor u ingepland.
+
+{% for shift in shifts %}- {{ shift.starts_at|date:"d-m-Y H:i" }} tot {{ shift.ends_at|date:"H:i" }} bij {{ shift.placement.organization.name }}, {{ shift.placement.work_location }}
+{% endfor %}{% if additional_count %}- en nog {{ additional_count }} dienst(en)
+{% endif %}
+Bekijk uw volledige planning:
+{{ schedule_url }}
+
+Met vriendelijke groet,
+Human Potentials

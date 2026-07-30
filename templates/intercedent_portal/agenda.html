@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Agenda & actiepunten{% endblock %}{% block page_title %}Agenda & actiepunten{% endblock %}
+{% block page_subtitle %}Verzuim, begeleiding en klantopvolging per dag{% endblock %}
+{% block content %}
+{% if overdue_actions %}<section class="panel action-panel urgent"><div class="panel-header"><div><h2>Over tijd</h2><p>Eerst afhandelen</p></div><span class="status orange">{{ overdue_actions|length }}</span></div><div class="compact-list">{% for item in overdue_actions %}{% include 'intercedent_portal/action_item.html' %}{% endfor %}</div></section>{% endif %}
+<div class="dashboard-grid section-gap">
+  <section class="panel action-panel"><div class="panel-header"><div><h2>Vandaag</h2><p>Acties voor deze werkdag</p></div><span class="status">{{ today_items|length }}</span></div><div class="compact-list">{% for item in today_items %}{% include 'intercedent_portal/action_item.html' %}{% empty %}<div class="empty">Geen acties voor vandaag.</div>{% endfor %}</div></section>
+  <section class="panel action-panel"><div class="panel-header"><div><h2>Komend</h2><p>Vooruit gepland</p></div></div><div class="compact-list">{% for item in upcoming_actions %}{% include 'intercedent_portal/action_item.html' %}{% empty %}<div class="empty">Geen komende acties.</div>{% endfor %}</div></section>
+</div>
+<section class="panel section-gap"><div class="panel-header"><div><h2>Recent afgerond</h2><p>Controleerbare opvolghistorie</p></div></div><div class="compact-list">{% for item in completed_actions %}<div class="list-row"><div><strong>{{ item.title }}</strong><p>{{ item.completed_at|date:'d-m-Y H:i' }}{% if item.completion_note %} · {{ item.completion_note }}{% endif %}</p></div><span class="status green">Afgerond</span></div>{% empty %}<div class="empty">Nog geen acties afgerond.</div>{% endfor %}</div></section>
+{% endblock %}

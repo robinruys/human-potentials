@@ -1,8 +1,43 @@
 {% extends 'base.html' %}
-{% block title %}Werknemersportaal{% endblock %}{% block page_title %}Hallo {{ user.first_name|default:user.username }}{% endblock %}
-{% block page_subtitle %}Uw planning, verlof, uren en documenten{% endblock %}
+{% block title %}Werknemersportaal{% endblock %}
+{% block page_title %}Hallo {{ user.first_name|default:user.username }}{% endblock %}
+{% block page_subtitle %}Uw planning, profiel, verlof, uren en documenten{% endblock %}
 {% block content %}
-<div class="metric-grid"><article class="metric"><span>Volgende dienst</span><strong class="metric-text">{% if next_shift %}{{ next_shift.starts_at|date:'d-m-Y H:i' }}{% else %}Nog niet gepland{% endif %}</strong></article><article class="metric"><span>Standplaats</span><strong class="metric-text">{{ active_placement.work_location|default:'Nog niet geplaatst' }}</strong></article><article class="metric"><span>Uren klaar voor u</span><strong>{{ pending_entries.count }}</strong></article><article class="metric"><span>Contractstatus</span><strong class="metric-text">{{ active_placement.get_contract_status_display|default:'Niet beschikbaar' }}</strong></article></div>
-<div class="employee-actions section-gap"><a class="employee-action" href="{% url 'employee_schedule' %}"><span>01</span><strong>Bekijk mijn weekplanning</strong><small>Diensten, tijden en standplaatsen</small></a><a class="employee-action" href="{% url 'employee_leave' %}"><span>02</span><strong>Verlof aanvragen</strong><small>Volg de status van uw aanvraag</small></a><a class="employee-action" href="{% url 'employee_hours' %}"><span>03</span><strong>Uren accorderen</strong><small>Controleer na goedkeuring door de werkgever</small></a><a class="employee-action" href="{% url 'employee_documents' %}"><span>04</span><strong>Mijn documenten</strong><small>Loonstroken, contract en jaaropgaven</small></a></div>
-<section class="panel section-gap"><div class="panel-header"><div><h2>Acties voor u</h2><p>Openstaande uren</p></div><a class="button button-primary" href="{% url 'employee_hours' %}">Mijn uren openen</a></div><div class="compact-list">{% for entry in pending_entries %}<div class="list-row"><div><strong>{{ entry.shift.starts_at|date:'d-m-Y' }} · {{ entry.total_hours }} <span>uur</span></strong><p>{{ entry.shift.placement.organization.name }} · <span>Goedgekeurd door werkgever</span></p></div><span class="status orange">Uw akkoord nodig</span></div>{% empty %}<div class="empty">Geen openstaande acties.</div>{% endfor %}</div></section>
+<div class="metric-grid">
+  <article class="metric"><span>Volgende dienst</span><strong class="metric-text">{% if next_shift %}{{ next_shift.starts_at|date:'d-m-Y H:i' }}{% else %}Nog niet gepland{% endif %}</strong></article>
+  <article class="metric"><span>Standplaats</span><strong class="metric-text">{{ active_placement.work_location|default:'Nog niet geplaatst' }}</strong></article>
+  <article class="metric"><span>Uren klaar voor u</span><strong>{{ pending_entries.count }}</strong></article>
+  <article class="metric"><span>Contractstatus</span><strong class="metric-text">{{ active_placement.get_contract_status_display|default:'Niet beschikbaar' }}</strong></article>
+</div>
+
+{% if notifications %}
+<section class="panel section-gap notification-panel">
+  <div class="panel-header"><div><h2>Nieuwe meldingen</h2><p>Belangrijke wijzigingen in uw planning en documenten</p></div><span class="notification-count">{{ notifications|length }}</span></div>
+  <div class="compact-list">
+    {% for notification in notifications %}
+      <a class="list-row row-link notification-row" href="{% url 'notification_open' notification.pk %}">
+        <div><strong>{{ notification.title }}</strong><p>{{ notification.message }}</p></div>
+        <span class="status green">Nieuw</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="employee-actions employee-actions-five section-gap">
+  <a class="employee-action" href="{% url 'employee_schedule' %}"><span>01</span><strong>Mijn weekplanning</strong><small>Diensten, tijden en standplaatsen</small></a>
+  <a class="employee-action" href="{% url 'employee_profile' %}"><span>02</span><strong>Mijn profiel</strong><small>Bekijk en wijzig uw contactgegevens</small></a>
+  <a class="employee-action" href="{% url 'employee_leave' %}"><span>03</span><strong>Verlof aanvragen</strong><small>Volg de status van uw aanvraag</small></a>
+  <a class="employee-action" href="{% url 'employee_hours' %}"><span>04</span><strong>Uren controleren</strong><small>Accordeer of betwist gewerkte uren</small></a>
+  <a class="employee-action" href="{% url 'employee_documents' %}"><span>05</span><strong>Mijn documenten</strong><small>Loonstroken, contract en jaaropgaven</small></a>
+</div>
+
+<section class="panel section-gap">
+  <div class="panel-header"><div><h2>Acties voor u</h2><p>Openstaande uren</p></div><a class="button button-primary" href="{% url 'employee_hours' %}">Mijn uren openen</a></div>
+  <div class="compact-list">
+    {% for entry in pending_entries %}
+      <div class="list-row"><div><strong>{{ entry.shift.starts_at|date:'d-m-Y' }} · {{ entry.total_hours }} <span>uur</span></strong><p>{{ entry.shift.placement.organization.name }} · <span>Goedgekeurd door werkgever</span></p></div><span class="status orange">Uw akkoord nodig</span></div>
+    {% empty %}<div class="empty">Geen openstaande acties.</div>{% endfor %}
+  </div>
+</section>
 {% endblock %}

@@ -9,9 +9,11 @@ Werkend MVP voor de operationele uitvoering van Human Potentials: productieperso
 - ATS-kandidatenbeheer met de volledige statuspijplijn, afgeschermde identiteitsvelden en dossiercontrole;
 - CRM voor opdrachtgevers en kandidaten, inclusief contactmomenten, opvolging, contactpersonen en vestigingen;
 - vacatures, personeelsaanvragen, matching en gesynchroniseerde plaatsingen;
-- overzichtelijke weekplanning met repeterende diensten per weekdag, verlof, ziekteverzuim zonder medische gegevens en beschikbaarheid;
+- overzichtelijke weekplanning met betrouwbare repeterende diensten, portaal- en e-mailmeldingen, verlof, ziekteverzuim zonder medische gegevens en beschikbaarheid;
 - urenworkflow: werkgever keurt eerst goed, werknemer accordeert daarna;
 - administratieve correctie vóór export, met nieuwe goedkeuring door beide partijen;
+- een intercedentagenda met automatische start-, eerste-week- en 30-dagenchecks, verzuim- en klantopvolging;
+- werknemersprofielbeheer, factuurmeldingen en gecontroleerde accountverwijdering;
 - afgeschermde documenten, rolgebonden download en bewijsregistratie van ondertekening;
 - CSV- en Excel-export voor de payroller, waarna urenregels worden vergrendeld;
 - tariefberekening `uurloon × 2,30`;

@@ -1,3 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }}{% endblock %}{% block page_title %}{{ title }}{% endblock %}{% block page_subtitle %}Wijzigingen worden vastgelegd in de auditlog.{% endblock %}
-{% block content %}{% if privacy_context %}<div class="callout compliance-callout"><strong>Vertrouwelijk kandidaatdossier</strong><p>Leg alleen gegevens vast die aantoonbaar nodig zijn. BSN en IBAN worden versleuteld en gemaskeerd weergegeven; laat deze velden leeg zolang er geen wettelijke noodzaak of verloningsmoment is.</p></div>{% endif %}<section class="panel form-panel{% if privacy_context %} section-gap{% endif %}"><form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><a class="button button-ghost" href="{{ back_url }}">Annuleren</a><button class="button button-primary" type="submit">Opslaan</button></div></form></section>{% endblock %}
+{% block content %}
+{% if privacy_context %}<div class="callout compliance-callout"><strong>Vertrouwelijk kandidaatdossier</strong><p>Leg alleen gegevens vast die aantoonbaar nodig zijn. BSN en IBAN worden versleuteld en gemaskeerd weergegeven; laat deze velden leeg zolang er geen wettelijke noodzaak of verloningsmoment is.</p></div>{% endif %}
+{% if dispute_reason %}<div class="callout dispute-callout"><strong>De werknemer heeft deze uren betwist</strong><p>{{ dispute_reason }}</p><small>Pas de tijden of pauze hieronder aan en keur de gecorrigeerde uren opnieuw goed.</small></div>{% endif %}
+<section class="panel form-panel{% if privacy_context or dispute_reason %} section-gap{% endif %}">
+  {% if form_help %}<p class="form-help">{{ form_help }}</p>{% endif %}
+  <form method="post">{% csrf_token %}<div class="form-grid">{% include 'shared/form_fields.html' %}</div><div class="form-actions"><a class="button button-ghost" href="{{ back_url }}">Annuleren</a><button class="button button-primary" type="submit">Opslaan</button></div></form>
+</section>
+{% endblock %}

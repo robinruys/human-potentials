@@ -45,7 +45,21 @@ Kopieer `.env.example` nooit één-op-één. Maak unieke secrets, beperk netwerk
 
 ## E-mail en accountrecovery
 
-Configureer `DEFAULT_FROM_EMAIL` en alle `EMAIL_*`-variabelen uit `.env.example` met de gegevens van een echte SMTP-provider. Test na iedere deploy één nieuw account: de welkomstmail moet de activatielink en tijdelijke code bevatten. Configureer daarnaast SPF, DKIM en DMARC voor het verzenddomein. De wachtwoordherstellink onthult niet of een account bestaat. Een 2FA-reset blijft een beheeractie en vereist een apart identiteitscontroleproces.
+Configureer `DEFAULT_FROM_EMAIL`, `ACCOUNTS_FROM_EMAIL` en alle `EMAIL_*`-variabelen uit `.env.example` met de gegevens van een echte SMTP-provider. `ACCOUNTS_FROM_EMAIL` moet in productie `Human Potentials <accounts@humanpotentials.nl>` zijn. Welkomstmails, wachtwoordherstel, planningsmeldingen en factuurmeldingen worden vanaf dit afzenderadres verstuurd.
+
+Voeg in Render bij **Web Service → Environment** minimaal deze waarden toe:
+
+| Sleutel | Voorbeeld |
+|---|---|
+| `ACCOUNTS_FROM_EMAIL` | `Human Potentials <accounts@humanpotentials.nl>` |
+| `EMAIL_BACKEND` | `django.core.mail.backends.smtp.EmailBackend` |
+| `EMAIL_HOST` | SMTP-host van de e-mailprovider |
+| `EMAIL_PORT` | `587` |
+| `EMAIL_HOST_USER` | SMTP-gebruikersnaam |
+| `EMAIL_HOST_PASSWORD` | SMTP-wachtwoord of app-wachtwoord |
+| `EMAIL_USE_TLS` | `1` |
+
+Test na iedere deploy zowel één nieuw account als één aanvraag via **Wachtwoord vergeten**. Controleer dat de afzender `accounts@humanpotentials.nl` is. Configureer daarnaast SPF, DKIM en DMARC voor het verzenddomein. De wachtwoordherstellink onthult niet of een account bestaat. Een 2FA-reset blijft een beheeractie en vereist een apart identiteitscontroleproces.
 
 ## Go-live poorten
 
@@ -68,5 +82,5 @@ Ga pas live wanneer elk punt “ja” is:
 - gekwalificeerde e-signatureleverancier indien de juridische bewijskracht dat vereist;
 - arbodienst/herstelmelding;
 - professionele taalcontrole door moedertaalsprekers en een toegankelijkheidsaudit;
-- notificaties voor planning, open goedkeuringen en documentvervaldatum;
+- herinneringen voor open goedkeuringen en documentvervaldatum (nieuwe diensten, betwiste uren en facturen hebben al portaalmeldingen);
 - automatische bewaartermijnen/export/verwijdering voor AVG-verzoeken.

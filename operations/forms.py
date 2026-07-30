@@ -10,6 +10,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .models import (
+    ActionItem,
     AbsenceReport,
     AccountInvitation,
     Availability,
@@ -99,7 +100,7 @@ FIELD_LABELS = {
     "break_minutes": "Pauze in minuten",
     "correction_reason": "Reden van correctie",
     "first_day": "Eerste ziektedag",
-    "expected_return": "Verwachte terugkeer",
+    "expected_duration_days": "Verwachte duur in dagen",
     "operational_note": "Operationele notitie",
     "date": "Datum",
     "available": "Beschikbaar",
@@ -125,6 +126,11 @@ FIELD_LABELS = {
     "occurred_at": "Contactmoment",
     "subject": "Onderwerp",
     "follow_up_at": "Opvolgen op",
+    "due_at": "Gepland op",
+    "description": "Toelichting",
+    "completion_note": "Afrondingsnotitie",
+    "current_password": "Huidig wachtwoord",
+    "confirmation": "Bevestig het e-mailadres",
 }
 
 
@@ -329,6 +335,87 @@ class EmployeeProfileForm(StyledFormMixin, forms.ModelForm):
         return value
 
 
+class EmployeeSelfServiceForm(StyledFormMixin, forms.ModelForm):
+    first_name = forms.CharField(label="Voornaam")
+    last_name = forms.CharField(label="Achternaam")
+    email = forms.EmailField(label="E-mailadres")
+    phone = forms.CharField(label="Telefoonnummer", required=False)
+    current_password = forms.CharField(
+        label="Huidig wachtwoord",
+        required=False,
+        widget=forms.PasswordInput,
+        help_text="Alleen nodig wanneer u uw e-mailadres wijzigt.",
+    )
+
+    class Meta:
+        model = EmployeeProfile
+        fields = [
+            "address",
+            "postal_code",
+            "city",
+            "transport",
+            "travel_radius_minutes",
+            "reachability",
+            "desired_sector",
+            "availability_notes",
+        ]
+        widgets = {
+            "reachability": forms.Textarea(attrs={"rows": 2}),
+            "availability_notes": forms.Textarea(attrs={"rows": 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        user = self.instance.user
+        self.fields["first_name"].initial = user.first_name
+        self.fields["last_name"].initial = user.last_name
+        self.fields["email"].initial = user.email
+        self.fields["phone"].initial = user.phone
+        self.order_fields(
+            [
+                "first_name",
+                "last_name",
+                "email",
+                "phone",
+                "address",
+                "postal_code",
+                "city",
+                "transport",
+                "travel_radius_minutes",
+                "reachability",
+                "desired_sector",
+                "availability_notes",
+                "current_password",
+            ]
+        )
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].lower().strip()
+        if User.objects.exclude(pk=self.instance.user_id).filter(username=email).exists():
+            raise ValidationError("Dit e-mailadres is al aan een ander account gekoppeld.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("email") and cleaned["email"] != self.instance.user.email.lower():
+            if not self.instance.user.check_password(cleaned.get("current_password", "")):
+                self.add_error("current_password", "Vul uw huidige wachtwoord in om het e-mailadres te wijzigen.")
+        return cleaned
+
+    def save(self, commit=True):
+        profile = super().save(commit=False)
+        user = profile.user
+        user.first_name = self.cleaned_data["first_name"]
+        user.last_name = self.cleaned_data["last_name"]
+        user.email = self.cleaned_data["email"]
+        user.username = user.email
+        user.phone = self.cleaned_data["phone"]
+        if commit:
+            user.save(update_fields=["first_name", "last_name", "email", "username", "phone"])
+            profile.save()
+        return profile
+
+
 class StaffRequestForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = StaffRequest
@@ -431,7 +518,10 @@ class ShiftForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = Shift
         fields = ["placement", "starts_at", "ends_at", "break_minutes", "notes"]
-        widgets = {"starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
+        widgets = {
+            "starts_at": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+            "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+        }
 
     def __init__(self, *args, allow_recurrence=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -449,10 +539,10 @@ class ShiftForm(StyledFormMixin, forms.ModelForm):
             self.add_error("ends_at", "De eindtijd moet na de starttijd liggen.")
         placement = cleaned.get("placement")
         starts_at = cleaned.get("starts_at")
-        if placement and placement.status != Placement.Status.ACTIVE:
-            self.add_error("placement", "Alleen een actieve plaatsing kan worden ingepland.")
+        if placement and placement.status not in {Placement.Status.APPROVED, Placement.Status.ACTIVE}:
+            self.add_error("placement", "De plaatsing moet goedgekeurd of actief zijn voordat u kunt inplannen.")
         if placement and starts_at:
-            work_date = starts_at.date()
+            work_date = timezone.localtime(starts_at).date()
             if work_date < placement.start_date or (placement.end_date and work_date > placement.end_date):
                 self.add_error("starts_at", "De dienst valt buiten de looptijd van de plaatsing.")
         if self.allow_recurrence and cleaned.get("repeat_service"):
@@ -470,6 +560,8 @@ class ShiftForm(StyledFormMixin, forms.ModelForm):
                     self.add_error("repeat_until", "Een repeterende dienst kan maximaal 26 weken vooruit worden gepland.")
                 if placement and placement.end_date and repeat_until > placement.end_date:
                     self.add_error("repeat_until", "De herhaling loopt door na het einde van de plaatsing.")
+                if str(first_date.weekday()) not in weekdays:
+                    self.add_error("repeat_weekdays", "Kies ook de weekdag waarop de eerste dienst valt.")
         return cleaned
 
 
@@ -477,7 +569,10 @@ class TimeEntryCorrectionForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = TimeEntry
         fields = ["actual_start", "actual_end", "break_minutes", "correction_reason"]
-        widgets = {"actual_start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "actual_end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")}
+        widgets = {
+            "actual_start": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+            "actual_end": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -491,8 +586,8 @@ class EmployerHoursApprovalForm(StyledFormMixin, forms.ModelForm):
         model = TimeEntry
         fields = ["actual_start", "actual_end", "break_minutes"]
         widgets = {
-            "actual_start": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-            "actual_end": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "actual_start": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+            "actual_end": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
         }
 
     def __init__(self, *args, **kwargs):
@@ -510,14 +605,65 @@ class EmployerHoursApprovalForm(StyledFormMixin, forms.ModelForm):
 class AbsenceForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = AbsenceReport
-        fields = ["placement", "first_day", "expected_return", "operational_note"]
-        widgets = {"first_day": forms.DateInput(attrs={"type": "date"}), "expected_return": forms.DateInput(attrs={"type": "date"})}
+        fields = ["placement", "first_day", "expected_duration_days", "operational_note"]
+        widgets = {
+            "first_day": forms.DateInput(attrs={"type": "date"}),
+            "expected_duration_days": forms.NumberInput(attrs={"min": "1", "max": "365", "step": "1"}),
+        }
 
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("first_day") and cleaned.get("expected_return") and cleaned["expected_return"] < cleaned["first_day"]:
-            self.add_error("expected_return", "De verwachte terugkeerdatum ligt vóór de eerste ziektedag.")
-        return cleaned
+class AbsenceFollowUpForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = AbsenceReport
+        fields = ["status", "expected_duration_days", "operational_note"]
+        widgets = {
+            "expected_duration_days": forms.NumberInput(attrs={"min": "1", "max": "365", "step": "1"}),
+            "operational_note": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class ActionItemForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = ActionItem
+        fields = ["kind", "title", "due_at", "description"]
+        widgets = {
+            "due_at": forms.DateTimeInput(attrs={"type": "datetime-local", "step": "300"}, format="%Y-%m-%dT%H:%M"),
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, subject_type=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["due_at"].input_formats = ["%Y-%m-%dT%H:%M"]
+        allowed = {
+            "employee": {ActionItem.Kind.GUIDANCE, ActionItem.Kind.ABSENCE_FOLLOW_UP, ActionItem.Kind.OTHER},
+            "organization": {ActionItem.Kind.CUSTOMER_FOLLOW_UP, ActionItem.Kind.OTHER},
+        }.get(subject_type, {ActionItem.Kind.GUIDANCE, ActionItem.Kind.CUSTOMER_FOLLOW_UP, ActionItem.Kind.OTHER})
+        self.fields["kind"].choices = [choice for choice in ActionItem.Kind.choices if choice[0] in allowed]
+
+
+class ActionCompletionForm(StyledFormMixin, forms.Form):
+    completion_note = forms.CharField(
+        label="Afrondingsnotitie",
+        required=False,
+        max_length=300,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+
+class AccountDeleteForm(StyledFormMixin, forms.Form):
+    confirmation = forms.CharField(
+        label="Bevestig het e-mailadres",
+        help_text="Typ het volledige e-mailadres van het account om definitief te verwijderen.",
+    )
+
+    def __init__(self, *args, account, **kwargs):
+        self.account = account
+        super().__init__(*args, **kwargs)
+
+    def clean_confirmation(self):
+        value = self.cleaned_data["confirmation"].strip().lower()
+        if value != self.account.email.lower():
+            raise ValidationError("Het e-mailadres komt niet overeen.")
+        return value
 
 
 class AvailabilityForm(StyledFormMixin, forms.ModelForm):
@@ -564,6 +710,11 @@ class DocumentForm(StyledFormMixin, forms.ModelForm):
             self.add_error("requires_employer_signature", "Een werkgever kan alleen tekenen als een opdrachtgever is gekoppeld.")
         if cleaned.get("requires_employee_signature") and not employee:
             self.add_error("requires_employee_signature", "Een werknemer kan alleen tekenen als een werknemer is gekoppeld.")
+        if cleaned.get("category") == Document.Category.INVOICE:
+            if not organization:
+                self.add_error("organization", "Kies de opdrachtgever voor deze factuur.")
+            if visibility not in {Document.Visibility.EMPLOYER, Document.Visibility.BOTH}:
+                self.add_error("visibility", "Een factuur moet zichtbaar zijn voor de werkgever.")
         return cleaned
 
 

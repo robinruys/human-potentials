@@ -1,1 +1,25 @@
-{% extends 'base.html' %}{% block title %}Werkgeversportaal{% endblock %}{% block page_title %}{{ organization.name }}{% endblock %}{% block page_subtitle %}Planning, werknemers, aanvragen en contracten{% endblock %}{% block content %}<div class="metric-grid"><article class="metric"><span>Actieve werknemers</span><strong>{{ active_placements }}</strong></article><article class="metric"><span>Open aanvragen</span><strong>{{ open_requests }}</strong></article><article class="metric"><span>Uren te beoordelen</span><strong>{{ pending_hours }}</strong></article><article class="metric"><span>Contractstatus</span><strong style="font-size:1.2rem">{{ organization.get_contract_status_display }}</strong></article></div><div class="dashboard-grid"><section class="panel"><div class="panel-header"><div><h2>Komende diensten</h2><p>De planning voor uw organisatie</p></div><a class="button button-small" href="{% url 'employer_planning' %}">Planning openen</a></div><div class="compact-list">{% for shift in upcoming_shifts %}<div class="list-row"><div><strong>{{ shift.placement.employee.user.display_name }}</strong><p>{{ shift.starts_at|date:'D d M H:i' }}–{{ shift.ends_at|date:'H:i' }} · {{ shift.placement.work_location }}</p></div><span class="status">{{ shift.get_status_display }}</span></div>{% empty %}<div class="empty">Geen komende diensten.</div>{% endfor %}</div></section><section class="panel"><div class="panel-header"><div><h2>Snel regelen</h2><p>Veelgebruikte acties</p></div></div><div class="panel-body action-row"><a class="button button-primary" href="{% url 'employer_requests' %}">Personeel aanvragen</a><a class="button" href="{% url 'employer_hours' %}">Uren goedkeuren</a><a class="button" href="{% url 'employer_absence' %}">Verzuim melden</a></div></section></div>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Werkgeversportaal{% endblock %}{% block page_title %}{{ organization.name }}{% endblock %}
+{% block page_subtitle %}Planning, werknemers, uren en contracten{% endblock %}
+{% block content %}
+<div class="metric-grid">
+  <article class="metric"><span>Actieve werknemers</span><strong>{{ active_placements }}</strong></article>
+  <article class="metric"><span>Open aanvragen</span><strong>{{ open_requests }}</strong></article>
+  <article class="metric"><span>Uren te beoordelen</span><strong>{{ pending_hours }}</strong></article>
+  <article class="metric"><span>Betwiste uren</span><strong{% if disputed_hours %} class="metric-alert"{% endif %}>{{ disputed_hours }}</strong></article>
+</div>
+
+{% if notifications %}
+<section class="panel section-gap notification-panel">
+  <div class="panel-header"><div><h2>Nieuwe meldingen</h2><p>Uren die aandacht vragen en nieuwe documenten</p></div><span class="notification-count">{{ notifications|length }}</span></div>
+  <div class="compact-list">{% for notification in notifications %}<a class="list-row row-link notification-row" href="{% url 'notification_open' notification.pk %}"><div><strong>{{ notification.title }}</strong><p>{{ notification.message }}</p></div><span class="status green">Nieuw</span></a>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if disputed_hours %}<div class="callout dispute-callout section-gap"><div><strong>{{ disputed_hours }} urenregistratie{{ disputed_hours|pluralize }} betwist</strong><p>De werknemer heeft aangegeven wat niet klopt. Controleer en corrigeer deze uren vóór de payroll-export.</p></div><a class="button button-primary" href="{% url 'employer_hours' %}">Uren corrigeren</a></div>{% endif %}
+
+<div class="dashboard-grid">
+  <section class="panel"><div class="panel-header"><div><h2>Komende diensten</h2><p>De planning voor uw organisatie</p></div><a class="button button-small" href="{% url 'employer_planning' %}">Planning openen</a></div><div class="compact-list">{% for shift in upcoming_shifts %}<div class="list-row"><div><strong>{{ shift.placement.employee.user.display_name }}</strong><p>{{ shift.starts_at|date:'D d M H:i' }}–{{ shift.ends_at|date:'H:i' }} · {{ shift.placement.work_location }}</p></div><span class="status">{{ shift.get_status_display }}</span></div>{% empty %}<div class="empty">Geen komende diensten.</div>{% endfor %}</div></section>
+  <section class="panel"><div class="panel-header"><div><h2>Snel regelen</h2><p>Veelgebruikte acties</p></div></div><div class="panel-body action-row"><a class="button button-primary" href="{% url 'employer_planning' %}">Dienst inplannen</a><a class="button" href="{% url 'employer_hours' %}">Uren controleren</a><a class="button" href="{% url 'employer_absence' %}">Verzuim melden</a><a class="button" href="{% url 'employer_requests' %}">Personeel aanvragen</a></div></section>
+</div>
+{% endblock %}

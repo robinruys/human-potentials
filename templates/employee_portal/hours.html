@@ -1,9 +1,32 @@
 {% extends 'base.html' %}
 {% block title %}Mijn uren{% endblock %}{% block page_title %}Mijn uren{% endblock %}
-{% block page_subtitle %}Controleer datum, tijden en pauze voordat u accordeert{% endblock %}
+{% block page_subtitle %}Controleer na iedere dienst de tijden en pauze; meld een afwijking direct{% endblock %}
 {% block content %}
-<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Datum</th><th>Opdrachtgever</th><th>Tijd</th><th>Uren</th><th>Werkgever</th><th>Uw status</th><th>Actie</th></tr></thead><tbody>
-{% for entry in entries %}<tr><td>{{ entry.shift.starts_at|date:'d-m-Y' }}</td><td>{{ entry.shift.placement.organization.name }}</td><td>{{ entry.actual_start|date:'H:i' }}–{{ entry.actual_end|date:'H:i' }}<small>{{ entry.break_minutes }} <span>minuten pauze</span></small></td><td><strong>{{ entry.total_hours }}</strong></td><td><span class="status">{{ entry.get_employer_approval_display }}</span></td><td><span class="status">{{ entry.get_employee_approval_display }}</span>{% if entry.employee_dispute_reason %}<small>{{ entry.employee_dispute_reason }}</small>{% endif %}</td><td>{% if entry.locked_at %}<span class="status green">Verwerkt</span>{% elif entry.employer_approval == 'approved' and entry.employee_approval == 'pending' %}<div class="action-row"><form method="post" action="{% url 'employee_time_action' entry.pk 'approve' %}">{% csrf_token %}<button class="button button-primary button-small" type="submit">Accorderen</button></form><form class="dispute-form" method="post" action="{% url 'employee_time_action' entry.pk 'dispute' %}">{% csrf_token %}<input class="form-control form-control-small" name="reason" maxlength="300" required placeholder="Wat klopt niet?"><button class="button button-danger button-small" type="submit">Betwisten</button></form></div>{% else %}—{% endif %}</td></tr>
+<div class="callout"><strong>U houdt altijd zelf controle</strong><p>Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.</p></div>
+<section class="panel table-wrap section-gap"><table class="data-table"><thead><tr><th>Datum</th><th>Opdrachtgever</th><th>Tijd</th><th>Uren</th><th>Werkgever</th><th>Uw status</th><th>Actie</th></tr></thead><tbody>
+{% for entry in entries %}
+<tr>
+  <td>{{ entry.shift.starts_at|date:'d-m-Y' }}</td>
+  <td>{{ entry.shift.placement.organization.name }}</td>
+  <td>{{ entry.actual_start|date:'H:i' }}–{{ entry.actual_end|date:'H:i' }}<small>{{ entry.break_minutes }} minuten pauze</small></td>
+  <td><strong>{{ entry.total_hours }}</strong></td>
+  <td><span class="status">{{ entry.get_employer_approval_display }}</span></td>
+  <td><span class="status{% if entry.employee_approval == 'disputed' %} orange{% endif %}">{{ entry.get_employee_approval_display }}</span>{% if entry.employee_dispute_reason %}<small>{{ entry.employee_dispute_reason }}</small>{% endif %}</td>
+  <td>
+    {% if entry.locked_at %}
+      <span class="status green">Verwerkt</span>
+    {% elif entry.employee_approval == 'approved' %}
+      <span class="status green">Geaccordeerd</span>
+    {% elif entry.employee_approval == 'disputed' %}
+      <span class="status orange">Werkgever moet corrigeren</span>
+    {% else %}
+      <div class="action-row">
+        {% if entry.employer_approval == 'approved' %}<form method="post" action="{% url 'employee_time_action' entry.pk 'approve' %}">{% csrf_token %}<button class="button button-primary button-small" type="submit">Accorderen</button></form>{% endif %}
+        <form class="dispute-form" method="post" action="{% url 'employee_time_action' entry.pk 'dispute' %}">{% csrf_token %}<input class="form-control form-control-small" name="reason" maxlength="300" required placeholder="Welke tijd of pauze klopt niet?"><button class="button button-danger button-small" type="submit">Betwisten</button></form>
+      </div>
+    {% endif %}
+  </td>
+</tr>
 {% empty %}<tr><td colspan="7" class="empty">Nog geen uren geregistreerd.</td></tr>{% endfor %}
 </tbody></table></section>
 {% endblock %}

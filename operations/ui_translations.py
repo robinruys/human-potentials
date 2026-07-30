@@ -542,6 +542,87 @@ FA.update({
     "tot en met": "تا", "uur": "ساعت", "Goedgekeurd door werkgever": "تأییدشده توسط کارفرما", "Menu sluiten": "بستن منو",
 })
 
+EN.update({
+    "Mijn profiel": "My profile", "Uw planning, profiel, verlof, uren en documenten": "Your schedule, profile, leave, hours and documents",
+    "Nieuwe meldingen": "New notifications", "Belangrijke wijzigingen in uw planning en documenten": "Important changes to your schedule and documents",
+    "Nieuw": "New", "Mijn weekplanning": "My weekly schedule", "Diensten, tijden en standplaatsen": "Shifts, times and work locations",
+    "Bekijk en wijzig uw contactgegevens": "View and edit your contact details", "Uren controleren": "Review hours",
+    "Accordeer of betwist gewerkte uren": "Approve or dispute worked hours", "Uw persoonsgegevens": "Your personal details",
+    "Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.": "Only edit your own details here. Contact Human Potentials to change identity documents, national insurance number, bank account or work authorisation.",
+    "Controleer en wijzig uw contact-, adres- en inzetgegevens": "Review and edit your contact, address and work availability details",
+    "Profiel opslaan": "Save profile", "U houdt altijd zelf controle": "You always stay in control",
+    "Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.": "Is a time or break incorrect? You can dispute the hours immediately, even before the employer approves them.",
+    "Werkgever moet corrigeren": "Employer must correct", "Welke tijd of pauze klopt niet?": "Which time or break is incorrect?",
+    "Betwisten": "Dispute", "Geaccordeerd": "Approved", "Uw akkoord nodig": "Your approval is required",
+    "Huidig wachtwoord": "Current password", "Adres": "Address", "Postcode": "Postal code",
+    "Maximale reistijd (minuten)": "Maximum travel time (minutes)", "Bereikbaarheid": "Contact availability",
+    "Beschikbaarheidsnotities": "Availability notes",
+})
+AR.update({
+    "Mijn profiel": "ملفي", "Uw planning, profiel, verlof, uren en documenten": "جدولك وملفك وإجازاتك وساعاتك ومستنداتك",
+    "Nieuwe meldingen": "إشعارات جديدة", "Belangrijke wijzigingen in uw planning en documenten": "تغييرات مهمة في جدولك ومستنداتك",
+    "Nieuw": "جديد", "Mijn weekplanning": "جدولي الأسبوعي", "Diensten, tijden en standplaatsen": "الورديات والأوقات ومواقع العمل",
+    "Bekijk en wijzig uw contactgegevens": "عرض وتعديل بيانات الاتصال", "Uren controleren": "مراجعة الساعات",
+    "Accordeer of betwist gewerkte uren": "اعتماد ساعات العمل أو الاعتراض عليها", "Uw persoonsgegevens": "بياناتك الشخصية",
+    "Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.": "عدّل بياناتك الشخصية فقط هنا. لتغيير وثائق الهوية أو رقم BSN أو الحساب البنكي أو تصريح العمل، تواصل مع Human Potentials.",
+    "Controleer en wijzig uw contact-, adres- en inzetgegevens": "راجع وعدّل بيانات الاتصال والعنوان والتوفر للعمل",
+    "Profiel opslaan": "حفظ الملف", "U houdt altijd zelf controle": "تبقى أنت المتحكم دائمًا",
+    "Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.": "إذا كان وقت أو استراحة غير صحيح، يمكنك الاعتراض على الساعات فورًا حتى قبل موافقة صاحب العمل.",
+    "Werkgever moet corrigeren": "يجب على صاحب العمل التصحيح", "Welke tijd of pauze klopt niet?": "أي وقت أو استراحة غير صحيحة؟",
+    "Betwisten": "اعتراض", "Geaccordeerd": "تم الاعتماد", "Uw akkoord nodig": "موافقتك مطلوبة",
+    "Huidig wachtwoord": "كلمة المرور الحالية", "Adres": "العنوان", "Postcode": "الرمز البريدي",
+    "Maximale reistijd (minuten)": "الحد الأقصى لوقت السفر (دقائق)", "Bereikbaarheid": "إمكانية التواصل",
+    "Beschikbaarheidsnotities": "ملاحظات التوفر",
+})
+UK.update({
+    "Mijn profiel": "Мій профіль", "Uw planning, profiel, verlof, uren en documenten": "Ваш графік, профіль, відпустки, години та документи",
+    "Nieuwe meldingen": "Нові сповіщення", "Belangrijke wijzigingen in uw planning en documenten": "Важливі зміни у вашому графіку та документах",
+    "Nieuw": "Нове", "Mijn weekplanning": "Мій тижневий графік", "Diensten, tijden en standplaatsen": "Зміни, час і місця роботи",
+    "Bekijk en wijzig uw contactgegevens": "Переглядайте та змінюйте контактні дані", "Uren controleren": "Перевірити години",
+    "Accordeer of betwist gewerkte uren": "Погодьте або оскаржте відпрацьовані години", "Uw persoonsgegevens": "Ваші персональні дані",
+    "Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.": "Тут змінюйте лише власні дані. Для зміни документів, BSN, банківського рахунку чи дозволу на роботу зверніться до Human Potentials.",
+    "Controleer en wijzig uw contact-, adres- en inzetgegevens": "Перевірте та змініть контактні, адресні дані й доступність",
+    "Profiel opslaan": "Зберегти профіль", "U houdt altijd zelf controle": "Ви завжди зберігаєте контроль",
+    "Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.": "Якщо час або перерва неправильні, ви можете одразу оскаржити години, навіть до схвалення роботодавцем.",
+    "Werkgever moet corrigeren": "Роботодавець має виправити", "Welke tijd of pauze klopt niet?": "Який час або перерва неправильні?",
+    "Betwisten": "Оскаржити", "Geaccordeerd": "Погоджено", "Uw akkoord nodig": "Потрібне ваше погодження",
+    "Huidig wachtwoord": "Поточний пароль", "Adres": "Адреса", "Postcode": "Поштовий індекс",
+    "Maximale reistijd (minuten)": "Максимальний час у дорозі (хвилини)", "Bereikbaarheid": "Доступність для зв’язку",
+    "Beschikbaarheidsnotities": "Примітки щодо доступності",
+})
+SO.update({
+    "Mijn profiel": "Astaantayda", "Uw planning, profiel, verlof, uren en documenten": "Jadwalkaaga, astaantaada, fasaxa, saacadaha iyo dukumentiyada",
+    "Nieuwe meldingen": "Ogeysiisyo cusub", "Belangrijke wijzigingen in uw planning en documenten": "Isbeddello muhiim ah oo jadwalkaaga iyo dukumentiyadaada ah",
+    "Nieuw": "Cusub", "Mijn weekplanning": "Jadwalkayga toddobaadka", "Diensten, tijden en standplaatsen": "Shaqooyinka, waqtiyada iyo goobaha shaqada",
+    "Bekijk en wijzig uw contactgegevens": "Eeg oo beddel xogta xiriirkaaga", "Uren controleren": "Hubi saacadaha",
+    "Accordeer of betwist gewerkte uren": "Ansixi ama ka dood saacadaha la shaqeeyay", "Uw persoonsgegevens": "Xogtaada gaarka ah",
+    "Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.": "Halkan ku beddel oo keliya xogtaada. Kala xiriir Human Potentials dukumentiyada aqoonsiga, BSN, koontada bangiga ama oggolaanshaha shaqada.",
+    "Controleer en wijzig uw contact-, adres- en inzetgegevens": "Hubi oo beddel xiriirka, cinwaanka iyo helitaanka shaqada",
+    "Profiel opslaan": "Kaydi astaanta", "U houdt altijd zelf controle": "Adiga ayaa mar walba xakamaynaya",
+    "Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.": "Haddii waqti ama nasasho khaldan tahay, isla markiiba waad ka doodi kartaa saacadaha xitaa ka hor ansixinta loo-shaqeeyaha.",
+    "Werkgever moet corrigeren": "Loo-shaqeeyaha waa inuu saxo", "Welke tijd of pauze klopt niet?": "Waqtigee ama nasashadee ayaa khaldan?",
+    "Betwisten": "Ka dood", "Geaccordeerd": "La ansixiyay", "Uw akkoord nodig": "Ansixintaada ayaa loo baahan yahay",
+    "Huidig wachtwoord": "Furaha sirta ee hadda", "Adres": "Cinwaan", "Postcode": "Koodhka boostada",
+    "Maximale reistijd (minuten)": "Waqtiga safarka ugu badan (daqiiqo)", "Bereikbaarheid": "La heli karo",
+    "Beschikbaarheidsnotities": "Qoraallada helitaanka",
+})
+FA.update({
+    "Mijn profiel": "نمایه من", "Uw planning, profiel, verlof, uren en documenten": "برنامه، نمایه، مرخصی، ساعات و مدارک شما",
+    "Nieuwe meldingen": "اعلان‌های جدید", "Belangrijke wijzigingen in uw planning en documenten": "تغییرات مهم در برنامه و مدارک شما",
+    "Nieuw": "جدید", "Mijn weekplanning": "برنامه هفتگی من", "Diensten, tijden en standplaatsen": "شیفت‌ها، زمان‌ها و محل‌های کار",
+    "Bekijk en wijzig uw contactgegevens": "مشاهده و ویرایش اطلاعات تماس", "Uren controleren": "بررسی ساعات",
+    "Accordeer of betwist gewerkte uren": "تأیید یا اعتراض به ساعات کارشده", "Uw persoonsgegevens": "اطلاعات شخصی شما",
+    "Pas hier alleen uw eigen gegevens aan. Voor wijzigingen in identiteitsdocumenten, BSN, bankrekening of arbeidsgerechtigdheid neemt u contact op met Human Potentials.": "فقط اطلاعات خود را در اینجا ویرایش کنید. برای تغییر مدارک هویتی، BSN، حساب بانکی یا مجوز کار با Human Potentials تماس بگیرید.",
+    "Controleer en wijzig uw contact-, adres- en inzetgegevens": "اطلاعات تماس، نشانی و آمادگی کاری خود را بررسی و ویرایش کنید",
+    "Profiel opslaan": "ذخیره نمایه", "U houdt altijd zelf controle": "کنترل همیشه در دست شماست",
+    "Klopt een tijd of pauze niet? U kunt de uren direct betwisten, ook als de werkgever ze nog niet heeft goedgekeurd.": "اگر زمان یا استراحت درست نیست، حتی پیش از تأیید کارفرما می‌توانید فوراً به ساعات اعتراض کنید.",
+    "Werkgever moet corrigeren": "کارفرما باید اصلاح کند", "Welke tijd of pauze klopt niet?": "کدام زمان یا استراحت نادرست است؟",
+    "Betwisten": "اعتراض", "Geaccordeerd": "تأیید شد", "Uw akkoord nodig": "تأیید شما لازم است",
+    "Huidig wachtwoord": "رمز عبور فعلی", "Adres": "نشانی", "Postcode": "کد پستی",
+    "Maximale reistijd (minuten)": "حداکثر زمان سفر (دقیقه)", "Bereikbaarheid": "دسترسی‌پذیری",
+    "Beschikbaarheidsnotities": "یادداشت‌های دسترسی",
+})
+
 
 CATALOGUES = {"en": EN, "ar": AR, "uk": UK, "so": SO, "fa": FA}
 

@@ -111,6 +111,7 @@ LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "home"
 
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "portaal@humanpotentials.nl")
+ACCOUNTS_FROM_EMAIL = os.environ.get("ACCOUNTS_FROM_EMAIL", "Human Potentials <accounts@humanpotentials.nl>")
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",

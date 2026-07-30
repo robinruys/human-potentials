@@ -1,0 +1,10 @@
+Hallo,
+
+Er staat een nieuwe factuur voor {{ document.organization.name }} klaar in het Human Potentials-portaal:
+{{ document.title }}
+
+Open Contracten & documenten:
+{{ documents_url }}
+
+Met vriendelijke groet,
+Human Potentials

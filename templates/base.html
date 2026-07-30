@@ -28,6 +28,7 @@
       {% elif user.role == 'intercedent' %}
         <span class="nav-label">Werkproces</span>
         <a href="{% url 'intercedent_dashboard' %}">Overzicht</a>
+        <a href="{% url 'intercedent_agenda' %}">Agenda & actiepunten</a>
         <a href="{% url 'intercedent_candidates' %}">Kandidatenbeheer</a>
         <a href="{% url 'intercedent_customers' %}">Klantenbeheer</a>
         <a href="{% url 'intercedent_vacancies' %}">Vacatures</a>
@@ -44,6 +45,7 @@
       {% else %}
         <span class="nav-label">Mijn werk</span>
         <a href="{% url 'employee_dashboard' %}">Overzicht</a>
+        <a href="{% url 'employee_profile' %}">Mijn profiel</a>
         <a href="{% url 'employee_schedule' %}">Weekplanning</a>
         <a href="{% url 'employee_leave' %}">Verlof</a>
         <a href="{% url 'employee_hours' %}">Uren accorderen</a>

@@ -12,7 +12,8 @@ from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -24,13 +25,18 @@ from django.views.decorators.http import require_POST
 
 from .decorators import role_required
 from .forms import (
+    AccountDeleteForm,
+    ActionCompletionForm,
+    ActionItemForm,
     AbsenceForm,
+    AbsenceFollowUpForm,
     AvailabilityForm,
     CandidateDocumentForm,
     CRMInteractionForm,
     DocumentForm,
     EmployeeDocumentForm,
     EmployeeProfileForm,
+    EmployeeSelfServiceForm,
     EmployerHoursApprovalForm,
     InvitationAcceptForm,
     InvitationForm,
@@ -49,6 +55,7 @@ from .forms import (
     TimeEntryCorrectionForm,
 )
 from .models import (
+    ActionItem,
     AbsenceReport,
     AccountInvitation,
     AuditLog,
@@ -58,6 +65,7 @@ from .models import (
     DocumentSignature,
     EmployeeProfile,
     LeaveRequest,
+    Notification,
     Organization,
     OrganizationBranch,
     OrganizationContact,
@@ -88,6 +96,11 @@ from .services import (
     client_ip,
     create_payroll_export,
     create_shifts_from_form,
+    ensure_absence_follow_up,
+    ensure_time_entry,
+    notify_hours_disputed,
+    notify_invoice_ready,
+    notify_new_shifts,
     synchronize_placement,
 )
 
@@ -400,7 +413,7 @@ def invitations(request):
                 email = EmailMultiAlternatives(
                     subject="Welkom bij Human Potentials – activeer uw account",
                     body=render_to_string("accounts/welcome_email.txt", email_context),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    from_email=settings.ACCOUNTS_FROM_EMAIL,
                     to=[invitation.email],
                 )
                 email.attach_alternative(render_to_string("accounts/welcome_email.html", email_context), "text/html")
@@ -460,19 +473,133 @@ def account_reset_2fa(request, pk):
     return redirect("invitations")
 
 
+@role_required(User.Role.ADMIN)
+def account_delete(request, pk):
+    account = get_object_or_404(User.objects.select_related("organization"), pk=pk)
+    if account == request.user:
+        raise PermissionDenied("U kunt uw eigen account niet verwijderen.")
+    if account.role == User.Role.ADMIN and User.objects.filter(role=User.Role.ADMIN, is_active=True).count() <= 1:
+        raise PermissionDenied("Het laatste actieve adminaccount kan niet worden verwijderd.")
+    form = AccountDeleteForm(request.POST or None, account=account)
+    if request.method == "POST" and form.is_valid():
+        documents = list(Document.objects.filter(employee__user=account))
+        file_references = [(document.file.storage, document.file.name) for document in documents if document.file]
+        try:
+            with transaction.atomic():
+                audit(request, "account.deleted", account, {"email": account.email, "role": account.role})
+                account.delete()
+        except ProtectedError:
+            form.add_error(
+                None,
+                "Dit account hoort bij verplichte operationele historie en kan daarom niet volledig worden verwijderd. Blokkeer het account en laat de bewaartermijn eerst beoordelen.",
+            )
+        else:
+            for storage, name in file_references:
+                transaction.on_commit(lambda storage=storage, name=name: storage.delete(name))
+            messages.success(request, "Het account en de verwijderbare persoonsgegevens zijn definitief verwijderd.")
+            return redirect("invitations")
+    return render(
+        request,
+        "admin_portal/account_delete.html",
+        {"account": account, "form": form},
+    )
+
+
 @role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
 def intercedent_dashboard(request):
     today = timezone.localdate()
+    actions = ActionItem.objects.select_related(
+        "employee__user",
+        "organization",
+        "assigned_to",
+    ).filter(status=ActionItem.Status.OPEN)
+    if request.user.role == User.Role.INTERCEDENT:
+        actions = actions.filter(assigned_to=request.user)
     context = {
         "new_candidates": EmployeeProfile.objects.filter(status__in=[EmployeeProfile.Status.NEW, EmployeeProfile.Status.INTAKE]).count(),
         "available_candidates": EmployeeProfile.objects.filter(status=EmployeeProfile.Status.AVAILABLE).count(),
         "open_vacancies": StaffRequest.objects.filter(status__in=[StaffRequest.Status.OPEN, StaffRequest.Status.MATCHING]).count(),
         "active_customers": Organization.objects.filter(crm_stage=Organization.CRMStage.CUSTOMER).count(),
         "pending_leave": LeaveRequest.objects.filter(status=LeaveRequest.Status.PENDING).count(),
-        "follow_ups": CRMInteraction.objects.select_related("organization", "employee__user").filter(follow_up_at__date__lte=today).order_by("follow_up_at")[:8],
+        "follow_ups": actions.filter(due_at__date__lte=today).order_by("due_at")[:8],
+        "today_actions": actions.filter(due_at__date=today).count(),
+        "overdue_actions": actions.filter(due_at__date__lt=today).count(),
         "recent_candidates": EmployeeProfile.objects.select_related("user").order_by("-updated_at")[:8],
     }
     return render(request, "intercedent_portal/dashboard.html", context)
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_agenda(request):
+    today = timezone.localdate()
+    actions = ActionItem.objects.select_related(
+        "employee__user",
+        "organization",
+        "assigned_to",
+        "absence_report",
+    ).filter(status=ActionItem.Status.OPEN)
+    if request.user.role == User.Role.INTERCEDENT:
+        actions = actions.filter(assigned_to=request.user)
+    context = {
+        "overdue_actions": actions.filter(due_at__date__lt=today).order_by("due_at"),
+        "today_items": actions.filter(due_at__date=today).order_by("due_at"),
+        "upcoming_actions": actions.filter(due_at__date__gt=today).order_by("due_at")[:80],
+        "completed_actions": ActionItem.objects.select_related("employee__user", "organization")
+        .filter(status=ActionItem.Status.COMPLETED)
+        .order_by("-completed_at")[:15],
+        "completion_form": ActionCompletionForm(),
+    }
+    return render(request, "intercedent_portal/agenda.html", context)
+
+
+@require_POST
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_action_complete(request, pk):
+    queryset = ActionItem.objects.filter(status=ActionItem.Status.OPEN)
+    if request.user.role == User.Role.INTERCEDENT:
+        queryset = queryset.filter(assigned_to=request.user)
+    item = get_object_or_404(queryset, pk=pk)
+    form = ActionCompletionForm(request.POST)
+    if form.is_valid():
+        item.status = ActionItem.Status.COMPLETED
+        item.completed_at = timezone.now()
+        item.completion_note = form.cleaned_data["completion_note"]
+        item.save(update_fields=["status", "completed_at", "completion_note", "updated_at"])
+        audit(request, "action_item.completed", item, {"kind": item.kind})
+        messages.success(request, "Actiepunt afgerond.")
+    return redirect(request.POST.get("next") or "intercedent_agenda")
+
+
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_absence_followup(request, pk):
+    report = get_object_or_404(
+        AbsenceReport.objects.select_related("employee__user", "placement__organization"),
+        pk=pk,
+    )
+    form = AbsenceFollowUpForm(request.POST or None, instance=report)
+    if request.method == "POST" and form.is_valid():
+        report = form.save()
+        if report.status == AbsenceReport.Status.RECOVERED:
+            report.action_items.filter(status=ActionItem.Status.OPEN).update(
+                status=ActionItem.Status.COMPLETED,
+                completed_at=timezone.now(),
+                completion_note="Automatisch afgerond na herstelmelding.",
+                updated_at=timezone.now(),
+            )
+        else:
+            ensure_absence_follow_up(report=report, created_by=request.user)
+        audit(request, "absence.followed_up", report, {"status": report.status})
+        messages.success(request, "Verzuimopvolging opgeslagen.")
+        return redirect("intercedent_agenda")
+    return render(
+        request,
+        "shared/form_page.html",
+        {
+            "form": form,
+            "title": f"Verzuim opvolgen - {report.employee.user.display_name}",
+            "back_url": reverse("intercedent_agenda"),
+        },
+    )
 
 
 @role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
@@ -491,10 +618,25 @@ def intercedent_candidates(request):
             | Q(city__icontains=query)
             | Q(desired_sector__icontains=query)
         )
+    profiles = list(profiles)
+    pipeline_columns = [
+        {
+            "code": code,
+            "label": label,
+            "profiles": [profile for profile in profiles if profile.status == code],
+        }
+        for code, label in EmployeeProfile.Status.choices
+    ]
     return render(
         request,
         "intercedent_portal/candidates.html",
-        {"profiles": profiles, "statuses": EmployeeProfile.Status.choices, "selected_status": status, "query": query},
+        {
+            "profiles": profiles,
+            "pipeline_columns": pipeline_columns,
+            "statuses": EmployeeProfile.Status.choices,
+            "selected_status": status,
+            "query": query,
+        },
     )
 
 
@@ -516,6 +658,9 @@ def intercedent_candidate_detail(request, pk):
             "placements": profile.placements.select_related("organization", "staff_request"),
             "document_form": CandidateDocumentForm(prefix="document"),
             "interaction_form": CRMInteractionForm(prefix="interaction"),
+            "action_form": ActionItemForm(prefix="action", subject_type="employee"),
+            "action_items": profile.action_items.select_related("assigned_to").filter(status=ActionItem.Status.OPEN)[:20],
+            "absence_reports": profile.absence_reports.select_related("placement__organization")[:20],
             "pipeline": EmployeeProfile.Status.choices,
         },
     )
@@ -570,9 +715,30 @@ def intercedent_candidate_interaction(request, pk):
     return redirect("intercedent_candidate_detail", pk=profile.pk)
 
 
+@require_POST
+@role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
+def intercedent_candidate_action(request, pk):
+    profile = get_object_or_404(EmployeeProfile, pk=pk)
+    form = ActionItemForm(request.POST, prefix="action", subject_type="employee")
+    if form.is_valid():
+        item = form.save(commit=False)
+        item.employee = profile
+        item.assigned_to = request.user
+        item.created_by = request.user
+        item.save()
+        audit(request, "candidate.action.created", item)
+        messages.success(request, "Begeleidingsmoment toegevoegd aan de agenda.")
+    else:
+        messages.error(request, "Het begeleidingsmoment kon niet worden opgeslagen.")
+    return redirect("intercedent_candidate_detail", pk=profile.pk)
+
+
 @role_required(User.Role.INTERCEDENT, User.Role.ADMIN)
 def intercedent_customers(request):
-    customers = Organization.objects.select_related("assigned_intercedent").annotate(
+    open_actions = ActionItem.objects.filter(status=ActionItem.Status.OPEN).order_by("due_at")
+    customers = Organization.objects.select_related("assigned_intercedent").prefetch_related(
+        Prefetch("action_items", queryset=open_actions, to_attr="open_actions")
+    ).annotate(
         contact_count=Count("contacts", distinct=True), branch_count=Count("branches", distinct=True)
     )
     return render(request, "intercedent_portal/customers.html", {"customers": customers})
@@ -596,6 +762,7 @@ def intercedent_customer_detail(request, pk):
     contact_form = OrganizationContactForm(prefix="contact")
     branch_form = OrganizationBranchForm(prefix="branch")
     interaction_form = CRMInteractionForm(prefix="interaction")
+    action_form = ActionItemForm(prefix="action", subject_type="organization")
     if request.method == "POST":
         form_type = request.POST.get("form_type")
         if form_type == "contact":
@@ -628,6 +795,17 @@ def intercedent_customer_detail(request, pk):
                 audit(request, "customer.crm.created", interaction)
                 messages.success(request, "Contactmoment toegevoegd.")
                 return redirect("intercedent_customer_detail", pk=customer.pk)
+        elif form_type == "action":
+            action_form = ActionItemForm(request.POST, prefix="action", subject_type="organization")
+            if action_form.is_valid():
+                item = action_form.save(commit=False)
+                item.organization = customer
+                item.assigned_to = customer.assigned_intercedent or request.user
+                item.created_by = request.user
+                item.save()
+                audit(request, "customer.action.created", item)
+                messages.success(request, "Klantactie toegevoegd aan de agenda.")
+                return redirect("intercedent_customer_detail", pk=customer.pk)
         messages.error(request, "De invoer kon niet worden opgeslagen; controleer de gemarkeerde velden.")
     return render(
         request,
@@ -637,7 +815,9 @@ def intercedent_customer_detail(request, pk):
             "contact_form": contact_form,
             "branch_form": branch_form,
             "interaction_form": interaction_form,
+            "action_form": action_form,
             "interactions": customer.interactions.select_related("created_by")[:30],
+            "action_items": customer.action_items.select_related("assigned_to").filter(status=ActionItem.Status.OPEN)[:20],
         },
     )
 
@@ -751,6 +931,15 @@ def _planning_queryset(user):
     return qs
 
 
+def _schedulable_placements(organization=None):
+    placements = Placement.objects.filter(
+        status__in=[Placement.Status.APPROVED, Placement.Status.ACTIVE],
+    )
+    if organization:
+        placements = placements.filter(organization=organization)
+    return placements.select_related("employee__user", "organization")
+
+
 def _selected_week(request):
     raw = request.GET.get("week", "")
     try:
@@ -791,6 +980,7 @@ def _week_context(request, shifts, leave_requests=None):
 @role_required(User.Role.ADMIN)
 def admin_planning(request):
     form = ShiftForm(request.POST or None, allow_recurrence=True)
+    form.fields["placement"].queryset = _schedulable_placements()
     if request.method == "POST" and form.is_valid():
         try:
             shifts, skipped = create_shifts_from_form(form=form, created_by=request.user)
@@ -799,6 +989,10 @@ def admin_planning(request):
         else:
             for shift in shifts:
                 audit(request, "shift.created", shift, {"recurring_batch": len(shifts) > 1})
+            notify_new_shifts(
+                shifts=shifts,
+                schedule_url=request.build_absolute_uri(reverse("employee_schedule")),
+            )
             message = f"{len(shifts)} dienst{'en' if len(shifts) != 1 else ''} toegevoegd."
             if skipped:
                 message += f" {skipped} bestaande of overlappende dienst{'en' if skipped != 1 else ''} overgeslagen."
@@ -813,16 +1007,27 @@ def shift_edit(request, pk):
     if request.user.role == User.Role.EMPLOYER:
         queryset = queryset.filter(placement__organization=request.user.organization)
     shift = get_object_or_404(queryset, pk=pk)
-    if hasattr(shift, "time_entry"):
-        raise PermissionDenied("Voor deze dienst zijn al uren vastgelegd. Corrigeer de uren via het urenoverzicht.")
+    entry = TimeEntry.objects.filter(shift=shift).first()
+    if entry and (
+        entry.locked_at
+        or entry.employer_approval != TimeEntry.Approval.PENDING
+        or entry.employee_approval != TimeEntry.Approval.PENDING
+        or shift.ends_at <= timezone.now()
+    ):
+        raise PermissionDenied("Voor deze dienst loopt de urencontrole al. Wijzig de tijden via het urenoverzicht.")
     form = ShiftForm(request.POST or None, instance=shift)
     if request.user.role == User.Role.EMPLOYER:
-        form.fields["placement"].queryset = Placement.objects.filter(organization=request.user.organization, status=Placement.Status.ACTIVE)
+        form.fields["placement"].queryset = _schedulable_placements(request.user.organization)
     if request.method == "POST" and form.is_valid():
         updated = form.save(commit=False)
         if request.user.role == User.Role.EMPLOYER and updated.placement.organization_id != request.user.organization_id:
             raise PermissionDenied
         updated.save()
+        entry = ensure_time_entry(updated)
+        entry.actual_start = updated.starts_at
+        entry.actual_end = updated.ends_at
+        entry.break_minutes = updated.break_minutes
+        entry.save(update_fields=["actual_start", "actual_end", "break_minutes", "total_hours", "updated_at"])
         audit(request, "shift.updated", updated)
         messages.success(request, "Dienst gewijzigd.")
         return redirect("admin_planning" if request.user.role == User.Role.ADMIN else "employer_planning")
@@ -867,6 +1072,11 @@ def admin_documents(request):
         document.uploaded_by = request.user
         document.save()
         audit(request, "document.uploaded", document, {"category": document.category, "visibility": document.visibility})
+        if document.category == Document.Category.INVOICE:
+            notify_invoice_ready(
+                document=document,
+                documents_url=request.build_absolute_uri(reverse("employer_documents")),
+            )
         messages.success(request, "Document beveiligd opgeslagen.")
         return redirect("admin_documents")
     return render(request, "admin_portal/documents.html", {"documents": Document.objects.select_related("employee__user", "organization"), "form": form})
@@ -912,8 +1122,16 @@ def employer_dashboard(request):
         "organization": org,
         "active_placements": Placement.objects.filter(organization=org, status=Placement.Status.ACTIVE).count(),
         "open_requests": StaffRequest.objects.filter(organization=org, status__in=[StaffRequest.Status.OPEN, StaffRequest.Status.MATCHING]).count(),
-        "pending_hours": TimeEntry.objects.filter(shift__placement__organization=org, employer_approval=TimeEntry.Approval.PENDING).count(),
+        "pending_hours": TimeEntry.objects.filter(
+            shift__placement__organization=org,
+            employer_approval__in=[TimeEntry.Approval.PENDING, TimeEntry.Approval.DISPUTED],
+        ).count(),
+        "disputed_hours": TimeEntry.objects.filter(
+            shift__placement__organization=org,
+            employee_approval=TimeEntry.Approval.DISPUTED,
+        ).count(),
         "upcoming_shifts": _planning_queryset(request.user).filter(starts_at__gte=timezone.now())[:8],
+        "notifications": request.user.notifications.filter(read_at__isnull=True)[:8],
     }
     return render(request, "employer_portal/dashboard.html", context)
 
@@ -948,7 +1166,7 @@ def employer_worker_detail(request, pk):
 @role_required(User.Role.EMPLOYER)
 def employer_planning(request):
     form = ShiftForm(request.POST or None, allow_recurrence=True)
-    form.fields["placement"].queryset = Placement.objects.filter(organization=request.user.organization, status=Placement.Status.ACTIVE)
+    form.fields["placement"].queryset = _schedulable_placements(request.user.organization)
     if request.method == "POST" and form.is_valid():
         placement = form.cleaned_data["placement"]
         if placement.organization_id != request.user.organization_id:
@@ -960,6 +1178,10 @@ def employer_planning(request):
         else:
             for shift in shifts:
                 audit(request, "shift.created", shift, {"recurring_batch": len(shifts) > 1})
+            notify_new_shifts(
+                shifts=shifts,
+                schedule_url=request.build_absolute_uri(reverse("employee_schedule")),
+            )
             message = f"{len(shifts)} dienst{'en' if len(shifts) != 1 else ''} toegevoegd aan de planning."
             if skipped:
                 message += f" {skipped} bestaande of overlappende dienst{'en' if skipped != 1 else ''} overgeslagen."
@@ -967,7 +1189,7 @@ def employer_planning(request):
             return redirect("employer_planning")
     leave = LeaveRequest.objects.select_related("employee__user").filter(
         employee__placements__organization=request.user.organization,
-        employee__placements__status=Placement.Status.ACTIVE,
+        employee__placements__status__in=[Placement.Status.APPROVED, Placement.Status.ACTIVE],
         status=LeaveRequest.Status.APPROVED,
     ).distinct()
     context = {"form": form}
@@ -977,7 +1199,14 @@ def employer_planning(request):
 
 @role_required(User.Role.EMPLOYER)
 def employer_hours(request):
-    shifts = _planning_queryset(request.user).filter(starts_at__lte=timezone.now()).order_by("-starts_at")
+    shifts = list(
+        _planning_queryset(request.user)
+        .filter(ends_at__lte=timezone.now())
+        .select_related("placement__employee__user")
+        .order_by("-starts_at")
+    )
+    for shift in shifts:
+        ensure_time_entry(shift)
     return render(request, "employer_portal/hours.html", {"shifts": shifts})
 
 
@@ -987,7 +1216,7 @@ def employer_approve_shift(request, pk):
     entry = TimeEntry.objects.filter(shift=shift).first()
     if entry and entry.locked_at:
         raise PermissionDenied("Deze uren zijn al geëxporteerd.")
-    if entry and entry.employer_approval == TimeEntry.Approval.APPROVED:
+    if entry and entry.employer_approval == TimeEntry.Approval.APPROVED and entry.employee_approval != TimeEntry.Approval.DISPUTED:
         messages.info(request, "Deze uren zijn al goedgekeurd. Een wijziging loopt via Human Potentials.")
         return redirect("employer_hours")
     instance = entry or TimeEntry(shift=shift, actual_start=shift.starts_at, actual_end=shift.ends_at, break_minutes=shift.break_minutes)
@@ -1007,7 +1236,17 @@ def employer_approve_shift(request, pk):
         audit(request, "time_entry.employer_approved", entry)
         messages.success(request, "Uren goedgekeurd. De werknemer kan nu accorderen.")
         return redirect("employer_hours")
-    return render(request, "shared/form_page.html", {"form": form, "title": f"Werkelijke uren – {shift.placement.employee.user.display_name}", "back_url": reverse("employer_hours")})
+    return render(
+        request,
+        "shared/form_page.html",
+        {
+            "form": form,
+            "title": f"Werkelijke uren – {shift.placement.employee.user.display_name}",
+            "back_url": reverse("employer_hours"),
+            "dispute_reason": entry.employee_dispute_reason if entry else "",
+            "form_help": "Klik in het tijdveld om een uur en minuut te kiezen. Controleer ook de pauze.",
+        },
+    )
 
 
 @role_required(User.Role.EMPLOYER)
@@ -1021,6 +1260,7 @@ def employer_absence(request):
         report.employee = report.placement.employee
         report.reported_by = request.user
         report.save()
+        ensure_absence_follow_up(report=report, created_by=request.user)
         audit(request, "absence.reported", report)
         messages.success(request, "Ziekteverzuim vastgelegd. Leg geen medische details in het systeem vast.")
         return redirect("employer_absence")
@@ -1038,8 +1278,34 @@ def employer_documents(request):
 def employee_dashboard(request):
     profile = get_object_or_404(EmployeeProfile, user=request.user)
     entries = TimeEntry.objects.filter(shift__placement__employee=profile, employer_approval=TimeEntry.Approval.APPROVED, employee_approval=TimeEntry.Approval.PENDING)
-    context = {"profile": profile, "next_shift": _planning_queryset(request.user).filter(starts_at__gte=timezone.now()).first(), "pending_entries": entries, "active_placement": profile.placements.filter(status=Placement.Status.ACTIVE).select_related("organization").first()}
+    context = {
+        "profile": profile,
+        "next_shift": _planning_queryset(request.user).filter(starts_at__gte=timezone.now()).first(),
+        "pending_entries": entries,
+        "active_placement": profile.placements.filter(
+            status__in=[Placement.Status.APPROVED, Placement.Status.ACTIVE]
+        ).select_related("organization").first(),
+        "notifications": request.user.notifications.filter(read_at__isnull=True)[:8],
+    }
     return render(request, "employee_portal/dashboard.html", context)
+
+
+@role_required(User.Role.EMPLOYEE)
+def employee_profile(request):
+    profile = get_object_or_404(EmployeeProfile.objects.select_related("user"), user=request.user)
+    original_email = request.user.email
+    form = EmployeeSelfServiceForm(request.POST or None, instance=profile)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        audit(
+            request,
+            "employee.profile.updated",
+            profile,
+            {"email_changed": original_email.lower() != profile.user.email.lower()},
+        )
+        messages.success(request, "Uw profielgegevens zijn opgeslagen.")
+        return redirect("employee_profile")
+    return render(request, "employee_portal/profile.html", {"profile": profile, "form": form})
 
 
 @role_required(User.Role.EMPLOYEE)
@@ -1052,7 +1318,16 @@ def employee_schedule(request):
 
 @role_required(User.Role.EMPLOYEE)
 def employee_hours(request):
-    entries = TimeEntry.objects.select_related("shift__placement__organization").filter(shift__placement__employee__user=request.user)
+    past_shifts = Shift.objects.filter(
+        placement__employee__user=request.user,
+        ends_at__lte=timezone.now(),
+    )
+    for shift in past_shifts:
+        ensure_time_entry(shift)
+    entries = TimeEntry.objects.select_related("shift__placement__organization").filter(
+        shift__placement__employee__user=request.user,
+        shift__ends_at__lte=timezone.now(),
+    )
     return render(request, "employee_portal/hours.html", {"entries": entries})
 
 
@@ -1062,9 +1337,11 @@ def employee_time_action(request, pk, action):
     entry = get_object_or_404(TimeEntry, pk=pk, shift__placement__employee__user=request.user)
     if entry.locked_at:
         raise PermissionDenied("Deze uren zijn al verwerkt.")
-    if entry.employer_approval != TimeEntry.Approval.APPROVED:
-        raise PermissionDenied("De werkgever moet de uren eerst goedkeuren.")
+    if entry.shift.ends_at > timezone.now():
+        raise PermissionDenied("Uren kunnen pas na de dienst worden beoordeeld.")
     if action == "approve":
+        if entry.employer_approval != TimeEntry.Approval.APPROVED:
+            raise PermissionDenied("De werkgever moet de uren eerst goedkeuren.")
         entry.employee_approval = TimeEntry.Approval.APPROVED
         entry.employee_approved_at = timezone.now()
         entry.employee_dispute_reason = ""
@@ -1075,15 +1352,33 @@ def employee_time_action(request, pk, action):
             messages.error(request, "Geef kort aan welke tijd of pauze niet klopt.")
             return redirect("employee_hours")
         entry.employee_approval = TimeEntry.Approval.DISPUTED
+        entry.employer_approval = TimeEntry.Approval.DISPUTED
+        entry.employer_approved_by = None
+        entry.employer_approved_at = None
         entry.employee_approved_at = None
         entry.employee_dispute_reason = reason[:300]
-        label = "Uren gemarkeerd voor controle door Human Potentials."
+        label = "Uren betwist. De werkgever heeft een melding ontvangen en moet de tijden opnieuw controleren."
     else:
         raise Http404
     entry.save()
     audit(request, f"time_entry.employee_{action}", entry, {"reason": entry.employee_dispute_reason} if action == "dispute" else None)
+    if action == "dispute":
+        notify_hours_disputed(
+            entry=entry,
+            hours_url=reverse("employer_approve_shift", args=[entry.shift_id]),
+        )
     messages.success(request, label)
     return redirect("employee_hours")
+
+
+@login_required
+def notification_open(request, pk):
+    notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at", "updated_at"])
+    target = notification.link if notification.link.startswith("/") else reverse("dashboard")
+    return redirect(target)
 
 
 @role_required(User.Role.EMPLOYEE)
