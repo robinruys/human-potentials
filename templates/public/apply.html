@@ -22,7 +22,7 @@
         <label class="form-span">Beschikbaar vervoersmiddel<select name="transport" required><option value="">Kies jouw vervoer</option><option>Auto</option><option>Fatbike</option><option>Fiets</option><option>Geen eigen vervoer</option></select></label>
         <label>Beschikbaar per<input name="available_from" type="date" required></label>
         <label>Uren per week<input name="hours" type="number" min="4" max="60" required></label>
-        <label class="form-span">Gewenste sector<select name="sector" required><option value="">Kies een sector</option><option>Productie</option><option>Logistiek</option><option>Verpakking</option><option>Food</option><option>Anders</option></select></label>
+        <label class="form-span">Gewenste sector<select name="sector" required>{% include 'public/sector_options.html' %}</select></label>
         <label class="form-span">Ervaring<textarea name="experience" rows="5" placeholder="Vertel kort welk werk je eerder hebt gedaan." required></textarea></label>
       </div>
       <label class="consent-check"><input name="consent" type="checkbox" required><span>Ik begrijp dat ik mijn gegevens zelf per e-mail verstuur en dat Human Potentials contact met mij mag opnemen over werk.</span></label>
