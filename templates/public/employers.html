@@ -1,6 +1,6 @@
 {% extends "public/base.html" %}
 {% block title %}Voor werkgevers · Human Potentials{% endblock %}
-{% block meta_description %}Human Potentials ontzorgt productiebedrijven rond Hoofddorp met matching, begeleiding, planning en administratie.{% endblock %}
+{% block meta_description %}Human Potentials helpt werkgevers in verschillende sectoren met personeel, begeleiding, planning en administratie.{% endblock %}
 {% block content %}
 <section class="subhero">
   <div class="shell subhero__grid">
@@ -31,7 +31,7 @@
       <h2>Kunnen wij iemand vinden voor uw werk?</h2>
       <p>Geef vijf praktische punten door. De uitkomst is een eerste indicatie, geen automatische belofte. Een van onze mensen kijkt daarna graag met u mee.</p>
       <ul class="check-list">
-        <li>Gericht op productie en logistiek rond Hoofddorp</li>
+        <li>Afgestemd op uw sector en werklocatie</li>
         <li>Persoonlijk antwoord op uw vraag</li>
         <li>Geen verplichting en geen verborgen kosten</li>
       </ul>
@@ -39,8 +39,8 @@
     <form class="checker-form reveal" id="staffing-checker" method="post">
       {% csrf_token %}
       <div class="form-grid">
-        <label>Locatie<input name="location" type="text" placeholder="Bijvoorbeeld Hoofddorp" required></label>
-        <label>Sector<select name="sector" required><option value="">Kies een sector</option><option>Productie</option><option>Logistiek</option><option>Verpakking</option><option>Food</option><option>Anders</option></select></label>
+        <label>Locatie<input name="location" type="text" placeholder="Plaats van de werkplek" required></label>
+        <label>Sector<select name="sector" required>{% include 'public/sector_options.html' %}</select></label>
         <label>Gewenste taal<select name="language" required><option value="">Kies een taal</option><option>Nederlands</option><option>Engels</option><option>Arabisch</option><option>Oekraïens</option><option>Somalisch</option><option>Farsi</option><option>Niet van belang</option></select></label>
         <label>Uren per week<input name="hours" type="number" min="8" max="60" placeholder="Bijvoorbeeld 40" required></label>
         <label class="form-span">Per wanneer<input name="start" type="date" required></label>
@@ -50,7 +50,7 @@
       <div class="checker-result" id="checker-result" hidden aria-live="polite">
         <span class="result-icon" aria-hidden="true">✓</span>
         <div>
-          <h3>Dit lijkt binnen onze focus te passen.</h3>
+          <h3>We bekijken wat er mogelijk is.</h3>
           <p id="checker-success-copy">Op basis van deze gegevens verwachten we een passende kandidaat te kunnen zoeken. Neem vrijblijvend contact op; dan toetsen we binnen één werkdag of voorstellen binnen een week realistisch is.</p>
           <a class="button button--primary" href="{% url 'public_contact' %}">Neem vrijblijvend contact op</a>
         </div>
@@ -91,7 +91,7 @@
         <button type="button" role="tab" aria-selected="false" aria-controls="step-panel-6" id="step-tab-6" tabindex="-1"><span>6</span>Begeleiding</button>
       </div>
       <div class="process-tabs__panels">
-        <article role="tabpanel" id="step-panel-1" aria-labelledby="step-tab-1"><span>Stap 1</span><h3>We brengen het werk in kaart.</h3><p>We bespreken functie, ploeg, uren, locatie, startmoment, taal en wat iemand nodig heeft om goed mee te draaien. Zo zoeken we niet op een te algemeen profiel.</p></article>
+        <article role="tabpanel" id="step-panel-1" aria-labelledby="step-tab-1"><span>Stap 1</span><h3>We brengen het werk in kaart.</h3><p>We bespreken de functie, werktijden, locatie, startdatum, taal en wat iemand nodig heeft om het werk goed te doen. Zo kunnen we gericht zoeken.</p></article>
         <article role="tabpanel" id="step-panel-2" aria-labelledby="step-tab-2" hidden><span>Stap 2</span><h3>We leren uw bedrijf kennen.</h3><p>Een rondleiding of gesprek op locatie geeft vaak meer informatie dan een vacaturetekst. We letten op tempo, begeleiding, veiligheid en teamsamenstelling.</p></article>
         <article role="tabpanel" id="step-panel-3" aria-labelledby="step-tab-3" hidden><span>Stap 3</span><h3>U ontvangt een onderbouwd voorstel.</h3><p>We delen alleen relevante werkgegevens en leggen uit waarom de kandidaat past. Gevoelige persoonsgegevens blijven afgeschermd.</p></article>
         <article role="tabpanel" id="step-panel-4" aria-labelledby="step-tab-4" hidden><span>Stap 4</span><h3>We maken de start praktisch rond.</h3><p>Planning, bereikbaarheid, instructies en benodigde documenten worden gecontroleerd. De payrollpartner verzorgt de formele arbeids- en salarisafspraken.</p></article>

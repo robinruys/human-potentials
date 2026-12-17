@@ -1,4 +1,5 @@
 import re
+from html import escape, unescape
 
 from django.conf import settings
 from django.shortcuts import redirect
@@ -11,6 +12,7 @@ from .ui_translations import translate_ui
 
 TEXT_NODE = re.compile(r">([^<>]+)<")
 TRANSLATABLE_ATTRIBUTE = re.compile(r'(?P<name>placeholder|aria-label|title|alt)="(?P<value>[^"]+)"')
+META_DESCRIPTION = re.compile(r'(<meta name="description" content=")([^"]*)(")')
 
 
 class UITranslationMiddleware:
@@ -90,6 +92,10 @@ class UITranslationMiddleware:
 
             html = TEXT_NODE.sub(translate_node, html)
             html = TRANSLATABLE_ATTRIBUTE.sub(translate_attribute, html)
+            if '<body class="public-site">' in html:
+                html = META_DESCRIPTION.sub(
+                    lambda match: match[1] + escape(translate_ui(unescape(match[2]), language)) + match[3], html,
+                )
 
         stylesheet = f'{settings.STATIC_URL}css/i18n.css'
         if "css/i18n.css" not in html:

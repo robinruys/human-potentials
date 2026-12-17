@@ -337,7 +337,7 @@ input::placeholder, textarea::placeholder { color: #88959d; }
 .quote-mark { position: absolute; right: 30px; top: -40px; color: #acd3b8; font-family: Georgia, serif; font-size: 8rem; line-height: 1; opacity: .42; }
 .mission-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
 .mission-grid article { padding: 42px; border-radius: var(--radius-lg); background: var(--white); box-shadow: 0 16px 45px rgba(19,43,59,.07); }
-.numbers-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.numbers-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .numbers-grid article { min-height: 200px; padding: 28px; border: 1px solid var(--line); border-radius: var(--radius-md); display: flex; flex-direction: column; justify-content: space-between; background: var(--white); }
 .numbers-grid strong { color: var(--blue); font-size: 3.2rem; letter-spacing: -.07em; line-height: 1; }
 .numbers-grid span { color: var(--muted); font-size: .9rem; }

@@ -659,6 +659,14 @@ class PortalWorkflowTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, phrase)
                 self.assertContains(response, reverse("login"))
+                self.assertNotContains(response, "Hoofddorp")
+                self.assertNotContains(response, "productiebedrijven")
+
+        self.client.post(reverse("set_language"), {"language": "en", "next": reverse("public_employers")})
+        response = self.client.get(reverse("public_employers"))
+        self.assertContains(response, "Human Potentials helps employers across sectors with staffing")
+        self.assertContains(response, '<option>Retail</option>', html=True)
+        self.assertNotContains(response, "Hoofddorp")
 
     def test_jobseeker_public_page_is_translated_to_somali_and_farsi(self):
         expected = {
